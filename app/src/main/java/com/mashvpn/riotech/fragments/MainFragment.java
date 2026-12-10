@@ -366,9 +366,6 @@ public class MainFragment extends Fragment implements ChangeServer {
             String password = server.getOvpnUserPassword() == null ? "" : server.getOvpnUserPassword();
 
             String preparedOvpn = CustomConfigManager.prepareOvpnConfig(server.getOvpn());
-            com.mashvpn.riotech.proxy.ProxyConfig activeProxy =
-                    new com.mashvpn.riotech.proxy.ProxyManager(getContext()).getActiveProxy();
-            preparedOvpn = CustomConfigManager.applyProxyToOvpn(preparedOvpn, activeProxy);
             OpenVpnApi.startVpn(getContext(), preparedOvpn, profileName, username, password);
             vpnStart = true;
             setStatus("CONNECTING");
@@ -643,8 +640,13 @@ public class MainFragment extends Fragment implements ChangeServer {
                     }
                     proxyManager.save(cfg);
                     proxyManager.setActiveProxyId(cfg.getId());
+                    server = null;
                     refreshProxySummary();
-                    showToast("Proxy saved: " + cfg.getEndpointSummary());
+                    if (binding != null) {
+                        binding.serverTitle.setText(cfg.getName());
+                        binding.serverSubtitle.setText("Proxy Profile · " + cfg.getEndpointSummary());
+                    }
+                    showToast("Proxy profile active: " + cfg.getEndpointSummary());
                 })
                 .setNeutralButton("Clear Proxy", (d, w) -> {
                     proxyManager.setActiveProxyId("");
