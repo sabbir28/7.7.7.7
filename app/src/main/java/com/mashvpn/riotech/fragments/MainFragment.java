@@ -643,7 +643,6 @@ public class MainFragment extends Fragment implements ChangeServer {
                     server = null;
                     refreshProxySummary();
                     if (binding != null) {
-                        binding.serverTitle.setText(cfg.getName());
                         binding.serverSubtitle.setText("Proxy Profile · " + cfg.getEndpointSummary());
                     }
                     showToast("Proxy profile active: " + cfg.getEndpointSummary());
