@@ -549,7 +549,50 @@ public class MainFragment extends Fragment implements ChangeServer {
         if (getContext() == null) return;
         com.mashvpn.riotech.proxy.ProxyManager proxyManager =
                 new com.mashvpn.riotech.proxy.ProxyManager(getContext());
-        com.mashvpn.riotech.proxy.ProxyConfig existing = proxyManager.getActiveProxy();
+        java.util.List<com.mashvpn.riotech.proxy.ProxyConfig> allProxies = proxyManager.getAll();
+        if (allProxies.isEmpty()) {
+            showAddEditProxyDialog(null);
+            return;
+        }
+
+        String activeId = proxyManager.getActiveProxyId();
+        String[] items = new String[allProxies.size()];
+        int checked = -1;
+        for (int i = 0; i < allProxies.size(); i++) {
+            com.mashvpn.riotech.proxy.ProxyConfig p = allProxies.get(i);
+            items[i] = (TextUtils.isEmpty(p.getName()) ? "Proxy" : p.getName()) + "\n" + p.getEndpointSummary();
+            if (p.getId().equals(activeId)) {
+                checked = i;
+            }
+        }
+
+        new AlertDialog.Builder(getContext())
+                .setTitle("Proxy Profiles")
+                .setSingleChoiceItems(items, checked, (d, which) -> {
+                    com.mashvpn.riotech.proxy.ProxyConfig selected = allProxies.get(which);
+                    proxyManager.setActiveProxyId(selected.getId());
+                    server = null;
+                    refreshProxySummary();
+                    if (binding != null) {
+                        binding.serverSubtitle.setText("Proxy Profile · " + selected.getEndpointSummary());
+                    }
+                    d.dismiss();
+                    showToast("Selected: " + selected.getEndpointSummary());
+                })
+                .setPositiveButton("+ Add New", (d, w) -> showAddEditProxyDialog(null))
+                .setNeutralButton("Turn Off", (d, w) -> {
+                    proxyManager.setActiveProxyId("");
+                    refreshProxySummary();
+                    showToast("Proxy turned off");
+                })
+                .setNegativeButton("Close", null)
+                .show();
+    }
+
+    private void showAddEditProxyDialog(com.mashvpn.riotech.proxy.ProxyConfig existing) {
+        if (getContext() == null) return;
+        com.mashvpn.riotech.proxy.ProxyManager proxyManager =
+                new com.mashvpn.riotech.proxy.ProxyManager(getContext());
 
         int pad = (int) (16 * getResources().getDisplayMetrics().density);
         android.widget.ScrollView scrollView = new android.widget.ScrollView(getContext());
@@ -572,6 +615,11 @@ public class MainFragment extends Fragment implements ChangeServer {
                 getContext(), android.R.layout.simple_spinner_dropdown_item, typeNames));
         typeSpinner.setSelection(selectedIdx);
         container.addView(typeSpinner);
+
+        android.widget.EditText nameEt = new android.widget.EditText(getContext());
+        nameEt.setHint("Profile Name (e.g. My SOCKS5)");
+        if (existing != null) nameEt.setText(existing.getName());
+        container.addView(nameEt);
 
         android.widget.EditText hostEt = new android.widget.EditText(getContext());
         hostEt.setHint("Proxy Host / IP (e.g. 127.0.0.1)");
@@ -620,9 +668,14 @@ public class MainFragment extends Fragment implements ChangeServer {
                     com.mashvpn.riotech.proxy.ProxyType type = types[typeSpinner.getSelectedItemPosition()];
                     String sni = sniEt.getText().toString().trim();
                     String payload = payloadEt.getText().toString();
+                    String profileName = nameEt.getText().toString().trim();
+                    if (TextUtils.isEmpty(profileName)) {
+                        profileName = type.getDisplayName() + " Proxy";
+                    }
+                    String id = existing != null ? existing.getId() : java.util.UUID.randomUUID().toString();
                     com.mashvpn.riotech.proxy.ProxyConfig cfg = new com.mashvpn.riotech.proxy.ProxyConfig(
-                            "active_proxy",
-                            type.getDisplayName() + " Proxy",
+                            id,
+                            profileName,
                             type,
                             host,
                             port,
