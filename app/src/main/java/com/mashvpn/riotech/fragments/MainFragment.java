@@ -243,6 +243,7 @@ public class MainFragment extends Fragment implements ChangeServer {
                         ((MainActivity) getActivity()).openCustomConfigScreen();
                     }
                 })
+                .setNeutralButton("Proxy Settings", (d, w) -> showProxyConfigDialog())
                 .setNeutralButton("Locations", (d, w) -> {
                     if (getActivity() instanceof MainActivity) {
                         ((MainActivity) getActivity()).openServersScreen();
@@ -355,6 +356,7 @@ public class MainFragment extends Fragment implements ChangeServer {
                 binding.btnConnect.setBackgroundResource(R.drawable.bg_warp_track_off);
                 binding.statusTitle.setText(R.string.status_disconnected);
                 binding.logTv.setText(R.string.status_disconnected_desc);
+                binding.logTv.setOnClickListener(null);
                 binding.logTv.setTextColor(ContextCompat.getColor(getContext(), R.color.ink_secondary));
                 binding.statusShieldIcon.setImageResource(R.drawable.ic_shield_off);
                 binding.connectingSpinner.setVisibility(View.GONE);
@@ -384,10 +386,11 @@ public class MainFragment extends Fragment implements ChangeServer {
                     @Override
                     public void onResult(com.mashvpn.riotech.utils.IpInfoFetcher.IpInfo info) {
                         if (binding != null && vpnStart && info != null) {
-                            String summary = info.formatSummary();
-                            if (!TextUtils.isEmpty(summary)) {
-                                binding.logTv.setText(summary);
-                            }
+                            String shortInfo = !TextUtils.isEmpty(info.ip)
+                                    ? info.ip + (TextUtils.isEmpty(info.isp) ? "" : " · " + info.isp) + " (Tap for details)"
+                                    : getString(R.string.status_connected_desc);
+                            binding.logTv.setText(shortInfo);
+                            binding.logTv.setOnClickListener(v -> showIpDetailsDialog(info));
                         }
                     }
 
@@ -508,6 +511,155 @@ public class MainFragment extends Fragment implements ChangeServer {
         binding.byteOutTv.setText(byteoutKb);
     }
 
+    private void showProxyConfigDialog() {
+        if (getContext() == null) return;
+        com.mashvpn.riotech.proxy.ProxyManager proxyManager =
+                new com.mashvpn.riotech.proxy.ProxyManager(getContext());
+        com.mashvpn.riotech.proxy.ProxyConfig existing = proxyManager.getActiveProxy();
+
+        int pad = (int) (16 * getResources().getDisplayMetrics().density);
+        android.widget.ScrollView scrollView = new android.widget.ScrollView(getContext());
+        android.widget.LinearLayout container = new android.widget.LinearLayout(getContext());
+        container.setOrientation(android.widget.LinearLayout.VERTICAL);
+        container.setPadding(pad, pad, pad, pad);
+        scrollView.addView(container);
+
+        android.widget.Spinner typeSpinner = new android.widget.Spinner(getContext());
+        com.mashvpn.riotech.proxy.ProxyType[] types = com.mashvpn.riotech.proxy.ProxyType.values();
+        String[] typeNames = new String[types.length];
+        int selectedIdx = 0;
+        for (int i = 0; i < types.length; i++) {
+            typeNames[i] = types[i].getDisplayName();
+            if (existing != null && existing.getType() == types[i]) {
+                selectedIdx = i;
+            }
+        }
+        typeSpinner.setAdapter(new android.widget.ArrayAdapter<>(
+                getContext(), android.R.layout.simple_spinner_dropdown_item, typeNames));
+        typeSpinner.setSelection(selectedIdx);
+        container.addView(typeSpinner);
+
+        android.widget.EditText hostEt = new android.widget.EditText(getContext());
+        hostEt.setHint("Proxy Host / IP (e.g. 127.0.0.1)");
+        if (existing != null) hostEt.setText(existing.getHost());
+        container.addView(hostEt);
+
+        android.widget.EditText portEt = new android.widget.EditText(getContext());
+        portEt.setHint("Port (e.g. 8080 or 1080)");
+        portEt.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        if (existing != null) portEt.setText(String.valueOf(existing.getPort()));
+        container.addView(portEt);
+
+        android.widget.EditText userEt = new android.widget.EditText(getContext());
+        userEt.setHint("Username (optional)");
+        if (existing != null) userEt.setText(existing.getUsername());
+        container.addView(userEt);
+
+        android.widget.EditText passEt = new android.widget.EditText(getContext());
+        passEt.setHint("Password (optional)");
+        passEt.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        if (existing != null) passEt.setText(existing.getPassword());
+        container.addView(passEt);
+
+        android.widget.EditText sniEt = new android.widget.EditText(getContext());
+        sniEt.setHint("SNI Host (optional, e.g. bug.host.com)");
+        if (existing != null) sniEt.setText(existing.getSni());
+        container.addView(sniEt);
+
+        android.widget.EditText payloadEt = new android.widget.EditText(getContext());
+        payloadEt.setHint("Custom Payload (optional, e.g. GET / HTTP/1.1[crlf]Host: [host][crlf][crlf])");
+        payloadEt.setMinLines(2);
+        if (existing != null) payloadEt.setText(existing.getCustomPayload());
+        container.addView(payloadEt);
+
+        new AlertDialog.Builder(getContext())
+                .setTitle("Custom Proxy Settings")
+                .setView(scrollView)
+                .setPositiveButton("Save & Enable", (d, w) -> {
+                    String host = hostEt.getText().toString().trim();
+                    String portStr = portEt.getText().toString().trim();
+                    int port = 0;
+                    try {
+                        port = Integer.parseInt(portStr);
+                    } catch (NumberFormatException ignored) {
+                    }
+                    com.mashvpn.riotech.proxy.ProxyType type = types[typeSpinner.getSelectedItemPosition()];
+                    String sni = sniEt.getText().toString().trim();
+                    String payload = payloadEt.getText().toString();
+                    com.mashvpn.riotech.proxy.ProxyConfig cfg = new com.mashvpn.riotech.proxy.ProxyConfig(
+                            "active_proxy",
+                            type.getDisplayName() + " Proxy",
+                            type,
+                            host,
+                            port,
+                            userEt.getText().toString(),
+                            passEt.getText().toString(),
+                            sni,
+                            !TextUtils.isEmpty(sni),
+                            payload,
+                            !TextUtils.isEmpty(payload),
+                            System.currentTimeMillis()
+                    );
+                    if (!cfg.isValid()) {
+                        showToast("Invalid proxy host or port");
+                        return;
+                    }
+                    proxyManager.save(cfg);
+                    proxyManager.setActiveProxyId(cfg.getId());
+                    showToast("Proxy saved: " + cfg.getEndpointSummary());
+                })
+                .setNeutralButton("Clear Proxy", (d, w) -> {
+                    proxyManager.setActiveProxyId("");
+                    showToast("Proxy cleared");
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private void showIpDetailsDialog(com.mashvpn.riotech.utils.IpInfoFetcher.IpInfo info) {
+        if (getContext() == null || info == null) return;
+        String details = info.formatSummary();
+        new AlertDialog.Builder(getContext())
+                .setTitle("Connection Details")
+                .setMessage(details)
+                .setPositiveButton("Close", null)
+                .setNeutralButton("Copy", (d, w) -> {
+                    android.content.ClipboardManager cm = (android.content.ClipboardManager)
+                            getContext().getSystemService(Context.CLIPBOARD_SERVICE);
+                    if (cm != null) {
+                        cm.setPrimaryClip(android.content.ClipData.newPlainText("Connection Details", details));
+                        showToast("Connection details copied");
+                    }
+                })
+                .show();
+    }
+
+    private String extractDisconnectReason(String logText) {
+        if (TextUtils.isEmpty(logText)) {
+            return "Disconnected before establishing a tunnel.";
+        }
+        String lower = logText.toLowerCase(java.util.Locale.US);
+        if (lower.contains("auth_failed") || lower.contains("auth-failure")) {
+            return "Authentication failed from server (server rejected auth or is busy — try connecting again).";
+        }
+        if (lower.contains("options error")) {
+            return "Configuration option error in .ovpn file.";
+        }
+        if (lower.contains("connection refused") || lower.contains("econnrefused")) {
+            return "Connection refused by server.";
+        }
+        if (lower.contains("network is unreachable") || lower.contains("enetunreach")) {
+            return "Network is unreachable.";
+        }
+        if (lower.contains("tls error") || lower.contains("tls handshake failed")) {
+            return "TLS handshake failed.";
+        }
+        if (lower.contains("timed out") || lower.contains("etimedout")) {
+            return "Connection timed out.";
+        }
+        return "VPN disconnected unexpectedly.";
+    }
+
     private void showDisconnectErrorDialog() {
         if (getContext() == null) return;
         StringBuilder sb = new StringBuilder();
@@ -521,12 +673,14 @@ public class MainFragment extends Fragment implements ChangeServer {
             }
         }
         String logText = sb.toString().trim();
+        String reason = extractDisconnectReason(logText);
+        String displayText = "Reason: " + reason + "\n\n--- OpenVPN Logs ---\n" + logText;
 
         android.widget.ScrollView scrollView = new android.widget.ScrollView(getContext());
         android.widget.TextView tv = new android.widget.TextView(getContext());
         int pad = (int) (16 * getResources().getDisplayMetrics().density);
         tv.setPadding(pad, pad, pad, pad);
-        tv.setText(logText);
+        tv.setText(displayText);
         tv.setTextSize(12f);
         tv.setTypeface(android.graphics.Typeface.MONOSPACE);
         tv.setTextIsSelectable(true);

@@ -206,7 +206,10 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginStart="6dp"
+                        android:ellipsize="end"
                         android:fontFamily="sans-serif"
+                        android:gravity="center_vertical"
+                        android:maxLines="2"
                         android:text="@string/status_disconnected_desc"
                         android:textColor="@color/ink_secondary"
                         android:textSize="14sp" />
