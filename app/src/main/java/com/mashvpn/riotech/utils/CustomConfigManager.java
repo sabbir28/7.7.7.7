@@ -9,6 +9,8 @@ import android.provider.OpenableColumns;
 import android.text.TextUtils;
 
 import com.mashvpn.riotech.model.CustomConfig;
+import com.mashvpn.riotech.proxy.ProxyConfig;
+import com.mashvpn.riotech.proxy.ProxyType;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -212,6 +214,33 @@ public class CustomConfigManager {
         }
 
         return out.toString().trim();
+    }
+
+    /**
+     * Appends OpenVPN proxy directives when an active ProxyConfig is selected.
+     */
+    public static String applyProxyToOvpn(String ovpnContent, ProxyConfig proxy) {
+        if (TextUtils.isEmpty(ovpnContent) || proxy == null || !proxy.isValid()) {
+            return ovpnContent;
+        }
+        StringBuilder sb = new StringBuilder(ovpnContent.trim()).append("\n");
+        if (proxy.getType() == ProxyType.SOCKS4 || proxy.getType() == ProxyType.SOCKS5) {
+            sb.append("socks-proxy ").append(proxy.getHost()).append(" ").append(proxy.getPort()).append("\n");
+        } else {
+            sb.append("http-proxy ").append(proxy.getHost()).append(" ").append(proxy.getPort()).append("\n");
+            sb.append("http-proxy-retry\n");
+            if (proxy.hasAuth()) {
+                sb.append("http-proxy-option CUSTOM-HEADER Proxy-Authorization \"")
+                        .append(proxy.toBasicAuthHeader())
+                        .append("\"\n");
+            }
+            if (proxy.isUseSni()) {
+                sb.append("http-proxy-option CUSTOM-HEADER Host \"")
+                        .append(proxy.getSni())
+                        .append("\"\n");
+            }
+        }
+        return sb.toString().trim();
     }
 
     public static String extractEndpointSummary(String ovpnContent) {

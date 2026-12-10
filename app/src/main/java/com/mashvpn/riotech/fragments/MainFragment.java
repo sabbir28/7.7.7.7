@@ -39,6 +39,7 @@ import com.mashvpn.riotech.utils.CustomConfigManager;
 import java.util.List;
 
 import de.blinkt.openvpn.OpenVpnApi;
+import de.blinkt.openvpn.core.LogItem;
 import de.blinkt.openvpn.core.OpenVPNService;
 import de.blinkt.openvpn.core.OpenVPNThread;
 import de.blinkt.openvpn.core.VpnStatus;
@@ -50,6 +51,20 @@ public class MainFragment extends Fragment implements ChangeServer {
     private Server server;
     private CheckInternetConnection connection;
     private boolean vpnStart = false;
+    private boolean userInitiatedDisconnect = false;
+    private boolean hadConnectionAttempt = false;
+    private final java.util.LinkedList<String> vpnLogBuffer = new java.util.LinkedList<>();
+    private final VpnStatus.LogListener vpnLogListener = logItem -> {
+        if (logItem == null || getContext() == null) return;
+        String msg = logItem.getString(getContext());
+        if (TextUtils.isEmpty(msg)) return;
+        synchronized (vpnLogBuffer) {
+            vpnLogBuffer.add(msg);
+            while (vpnLogBuffer.size() > 100) {
+                vpnLogBuffer.removeFirst();
+            }
+        }
+    };
     private FragmentMainBinding binding;
     private View mView;
     private boolean receiverRegistered = false;
@@ -141,6 +156,7 @@ public class MainFragment extends Fragment implements ChangeServer {
         refreshCustomConfigSummary();
         if (getActivity() != null) {
             VpnStatus.initLogCache(getActivity().getCacheDir());
+            VpnStatus.addLogListener(vpnLogListener);
         }
     }
 
@@ -154,6 +170,7 @@ public class MainFragment extends Fragment implements ChangeServer {
     public void onDestroy() {
         if (getActivity() != null && receiverRegistered) {
             LocalBroadcastManager.getInstance(getActivity()).unregisterReceiver(broadcastReceiver);
+            VpnStatus.removeLogListener(vpnLogListener);
             receiverRegistered = false;
         }
         super.onDestroy();
@@ -260,6 +277,8 @@ public class MainFragment extends Fragment implements ChangeServer {
 
     public boolean stopVpn() {
         try {
+            userInitiatedDisconnect = true;
+            hadConnectionAttempt = false;
             OpenVPNThread.stop();
             setStatus("DISCONNECTED");
             vpnStart = false;
@@ -299,11 +318,19 @@ public class MainFragment extends Fragment implements ChangeServer {
         }
 
         try {
+            userInitiatedDisconnect = false;
+            hadConnectionAttempt = true;
+            synchronized (vpnLogBuffer) {
+                vpnLogBuffer.clear();
+            }
             String profileName = TextUtils.isEmpty(server.getCountry()) ? "7.7.7.7 VPN" : server.getCountry();
             String username = server.getOvpnUserName() == null ? "" : server.getOvpnUserName();
             String password = server.getOvpnUserPassword() == null ? "" : server.getOvpnUserPassword();
 
             String preparedOvpn = CustomConfigManager.prepareOvpnConfig(server.getOvpn());
+            com.mashvpn.riotech.proxy.ProxyConfig activeProxy =
+                    new com.mashvpn.riotech.proxy.ProxyManager(getContext()).getActiveProxy();
+            preparedOvpn = CustomConfigManager.applyProxyToOvpn(preparedOvpn, activeProxy);
             OpenVpnApi.startVpn(getContext(), preparedOvpn, profileName, username, password);
             vpnStart = true;
             setStatus("CONNECTING");
@@ -332,6 +359,11 @@ public class MainFragment extends Fragment implements ChangeServer {
                 binding.statusShieldIcon.setImageResource(R.drawable.ic_shield_off);
                 binding.connectingSpinner.setVisibility(View.GONE);
                 binding.knobIcon.setVisibility(View.VISIBLE);
+                if (hadConnectionAttempt && !userInitiatedDisconnect) {
+                    hadConnectionAttempt = false;
+                    showDisconnectErrorDialog();
+                }
+                userInitiatedDisconnect = false;
                 binding.durationTv.setText("00:00:00");
                 binding.byteInTv.setText("0.00 KB");
                 binding.byteOutTv.setText("0.00 KB");
@@ -436,6 +468,45 @@ public class MainFragment extends Fragment implements ChangeServer {
         String byteoutKb = byteOut.split("-")[0].trim();
         binding.byteInTv.setText(byteinKb);
         binding.byteOutTv.setText(byteoutKb);
+    }
+
+    private void showDisconnectErrorDialog() {
+        if (getContext() == null) return;
+        StringBuilder sb = new StringBuilder();
+        synchronized (vpnLogBuffer) {
+            if (vpnLogBuffer.isEmpty()) {
+                sb.append("VPN disconnected before establishing a tunnel. No OpenVPN log lines were captured.");
+            } else {
+                for (String line : vpnLogBuffer) {
+                    sb.append(line).append("\n");
+                }
+            }
+        }
+        String logText = sb.toString().trim();
+
+        android.widget.ScrollView scrollView = new android.widget.ScrollView(getContext());
+        android.widget.TextView tv = new android.widget.TextView(getContext());
+        int pad = (int) (16 * getResources().getDisplayMetrics().density);
+        tv.setPadding(pad, pad, pad, pad);
+        tv.setText(logText);
+        tv.setTextSize(12f);
+        tv.setTypeface(android.graphics.Typeface.MONOSPACE);
+        tv.setTextIsSelectable(true);
+        scrollView.addView(tv);
+
+        new AlertDialog.Builder(getContext())
+                .setTitle("VPN Disconnected")
+                .setView(scrollView)
+                .setPositiveButton("Close", null)
+                .setNeutralButton("Copy Logs", (d, w) -> {
+                    android.content.ClipboardManager cm = (android.content.ClipboardManager)
+                            getContext().getSystemService(Context.CLIPBOARD_SERVICE);
+                    if (cm != null) {
+                        cm.setPrimaryClip(android.content.ClipData.newPlainText("OpenVPN Logs", logText));
+                        showToast("Logs copied to clipboard");
+                    }
+                })
+                .show();
     }
 
     public void showToast(String message) {
