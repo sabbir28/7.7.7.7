@@ -162,17 +162,13 @@ public class CustomConfigManager {
      * Normalizes an .ovpn configuration for Android OpenVPN (e.g. VPNGate configs):
      * - Normalizes line endings
      * - Strips Windows-only directives (route-method, route-delay, block-outside-dns, register-dns)
-     * - Ensures legacy `cipher` (such as AES-128-CBC) is included in `data-ciphers` and
-     *   `data-ciphers-fallback` so OpenVPN 2.6+ can connect to older servers.
+     * - Strips `data-ciphers` and `data-ciphers-fallback` which are unrecognized by the bundled
+     *   OpenVPN 2.5_master binary (the `cipher` directive is preserved).
      */
     public static String prepareOvpnConfig(String ovpnContent) {
         if (TextUtils.isEmpty(ovpnContent)) return "";
         String[] lines = ovpnContent.replace("\r\n", "\n").replace("\r", "\n").split("\n");
         StringBuilder out = new StringBuilder();
-
-        String legacyCipher = null;
-        boolean hasDataCiphers = false;
-        boolean hasDataCiphersFallback = false;
 
         for (String rawLine : lines) {
             String trimmed = rawLine.trim();
@@ -182,35 +178,13 @@ public class CustomConfigManager {
                         || lower.startsWith("route-delay ") || lower.equals("route-delay")
                         || lower.equals("block-outside-dns")
                         || lower.equals("register-dns")
-                        || lower.startsWith("win-sys ")) {
+                        || lower.startsWith("win-sys ")
+                        || lower.startsWith("data-ciphers ") || lower.equals("data-ciphers")
+                        || lower.startsWith("data-ciphers-fallback ") || lower.equals("data-ciphers-fallback")) {
                     continue;
-                }
-                String[] parts = trimmed.split("\\s+");
-                if (parts.length >= 2) {
-                    if ("cipher".equalsIgnoreCase(parts[0])) {
-                        legacyCipher = parts[1];
-                    } else if ("data-ciphers".equalsIgnoreCase(parts[0])) {
-                        hasDataCiphers = true;
-                    } else if ("data-ciphers-fallback".equalsIgnoreCase(parts[0])) {
-                        hasDataCiphersFallback = true;
-                    }
                 }
             }
             out.append(rawLine).append("\n");
-        }
-
-        if (!TextUtils.isEmpty(legacyCipher)) {
-            if (!hasDataCiphers) {
-                String defaultCiphers = "AES-256-GCM:AES-128-GCM:CHACHA20-POLY1305";
-                if (!defaultCiphers.toUpperCase(Locale.US).contains(legacyCipher.toUpperCase(Locale.US))) {
-                    out.append("data-ciphers ").append(defaultCiphers).append(":").append(legacyCipher).append("\n");
-                } else {
-                    out.append("data-ciphers ").append(defaultCiphers).append("\n");
-                }
-            }
-            if (!hasDataCiphersFallback) {
-                out.append("data-ciphers-fallback ").append(legacyCipher).append("\n");
-            }
         }
 
         return out.toString().trim();
