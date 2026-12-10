@@ -1,0 +1,19 @@
+<resources>
+    <string name="app_name">Mash VPN</string>
+    <string name="connection_close_confirm">Disconnect current VPN Connection?</string>
+    <string name="yes">YES</string>
+    <string name="no">NO</string>
+
+    <!--Put Your Price-->
+    <string name="vip_price_month">USD 199</string>
+    <string name="vip_price_3month">USD 349</string>
+    <string name="vip_price_6month">USD 549</string>
+    <string name="vip_price_12month">USD 949</string>
+
+    <string name="admob_app_id">ca-app-pub-3940256099942544~3347511713</string>
+    <string name="privacy_policy_link">https://sites.google.com/view/mashvpn/home</string>
+    <string name="love">Made With <font color='red'>&#x2764;&#xfe0f;</font> in Bangladesh</string>
+    <string name="terms_link">em</string>
+
+
+</resources>

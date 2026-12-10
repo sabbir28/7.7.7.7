@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="colorPrimary">#004230</color>
+    <color name="colorPrimaryDark">#004230</color>
+    <color name="colorAccent">#004230</color>
+    <color name="white">#ffffff</color>
+
+    <!-- Common color -->
+    <color name="black">#292929</color>
+    <color name="gray">#919191</color>
+
+    <color name="icon">#7888a2</color>
+    <color name="text">#4f5c72</color>
+    <color name="bg">#E8EAEC</color>
+
+
+    <!--    status-->
+    <color name="color_disconnect">#FF5157</color>
+    <color name="color_connect">#01E1CF</color>
+    <color name="color_connecting">#3F85FF</color>
+    <color name="green">#067E66</color>
+    <color name="green_lite">#F4FFFC</color>
+    <color name="green_dark">#014B55</color>
+    <color name="orange">#004230</color>
+    <color name="main_background">#004230</color>
+
+</resources>

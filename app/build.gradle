@@ -1,0 +1,85 @@
+apply plugin: 'com.android.application'
+
+android {
+    namespace 'com.mashvpn.riotech'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.mashvpn.riotech'
+        minSdk 21
+        targetSdk 34
+        versionCode 1
+        versionName "1.0.0"
+
+        multiDexEnabled true
+        ndk {
+            debugSymbolLevel 'FULL'
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+    buildFeatures {
+        dataBinding true
+        buildConfig true
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    tasks.withType(JavaCompile).configureEach {
+        options.compilerArgs += [
+            "--add-exports=jdk.compiler/com.sun.tools.javac.tree=ALL-UNNAMED",
+            "--add-exports=jdk.compiler/com.sun.tools.javac.code=ALL-UNNAMED",
+            "--add-exports=jdk.compiler/com.sun.tools.javac.model=ALL-UNNAMED",
+            "--add-exports=jdk.compiler/com.sun.tools.javac.util=ALL-UNNAMED",
+            "--add-exports=jdk.compiler/com.sun.tools.javac.processing=ALL-UNNAMED"
+        ]
+    }
+
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+            doNotStrip '**/libjbcrypto.so'
+            doNotStrip '**/libopenvpn.so'
+            doNotStrip '**/libopvpnutil.so'
+            doNotStrip '**/libovpnexec.so'
+            doNotStrip '**/libpl_droidsonroids_gif.so'
+        }
+    }
+}
+
+dependencies {
+    implementation fileTree(dir: 'libs', include: ['*.jar'])
+    implementation files('libs/vpnlib.aar')
+    implementation 'com.codemybrainsout.rating:ratingdialog:1.0.8'
+    implementation 'androidx.appcompat:appcompat:1.5.1'
+    implementation 'androidx.constraintlayout:constraintlayout:2.1.4'
+    implementation 'androidx.swiperefreshlayout:swiperefreshlayout:1.1.0'
+    implementation 'androidx.webkit:webkit:1.5.0'
+
+    implementation 'com.google.android.material:material:1.2.1'
+
+    implementation 'pl.droidsonroids.gif:android-gif-drawable:1.2.20'
+    // Glide image loader
+    implementation 'com.github.bumptech.glide:glide:4.13.2'
+    annotationProcessor 'com.github.bumptech.glide:compiler:4.13.2'
+
+    implementation 'com.airbnb.android:lottie:5.0.3'
+
+    implementation "androidx.lifecycle:lifecycle-extensions:2.2.0"
+
+    def lifecycle_version = '2.6.2'
+    implementation "androidx.lifecycle:lifecycle-process:$lifecycle_version"
+    implementation "androidx.lifecycle:lifecycle-runtime:$lifecycle_version"
+    annotationProcessor "androidx.lifecycle:lifecycle-compiler:$lifecycle_version"
+
+    //volley
+    implementation 'com.android.volley:volley:1.2.1'
+    implementation 'androidx.localbroadcastmanager:localbroadcastmanager:1.1.0'
+    implementation 'androidx.work:work-runtime:2.7.1'
+}

@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    tools:showIn="navigation_view">
+
+    <group android:id="@+id/one">
+
+    <item
+        android:id="@+id/nav_pro"
+        android:icon="@drawable/ic_pro"
+        android:title="Buy Premium" />
+
+
+    <item
+        android:id="@+id/nav_share"
+        android:icon="@drawable/ic_share"
+        android:title="Share App" />
+
+
+    </group>
+
+    <group android:id="@+id/tow">
+
+
+    <item
+        android:id="@+id/nav_rate"
+        android:icon="@drawable/ic_rate"
+        android:title="Rate Our App" />
+
+    <item
+        android:id="@+id/nav_policy"
+        android:icon="@drawable/ic_security"
+        android:title="Privacy Policy" />
+
+
+    </group>
+
+</menu>
