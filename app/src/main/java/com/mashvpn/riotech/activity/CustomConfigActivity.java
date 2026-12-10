@@ -65,11 +65,109 @@ public class CustomConfigActivity extends AppCompatActivity implements CustomCon
 
         MaterialButton btnImport = findViewById(R.id.btnImportFile);
         MaterialButton btnPaste = findViewById(R.id.btnPasteConfig);
+        MaterialButton btnAddProxy = findViewById(R.id.btnAddProxy);
 
         btnImport.setOnClickListener(v -> openOvpnFileLauncher.launch(new String[]{"*/*"}));
         btnPaste.setOnClickListener(v -> showEditorDialog(null, null, null));
+        if (btnAddProxy != null) {
+            btnAddProxy.setOnClickListener(v -> showAddProxyDialog());
+        }
 
         refreshList();
+    }
+
+    private void showAddProxyDialog() {
+        com.mashvpn.riotech.proxy.ProxyManager proxyManager =
+                new com.mashvpn.riotech.proxy.ProxyManager(this);
+        int pad = (int) (16 * getResources().getDisplayMetrics().density);
+        android.widget.ScrollView scrollView = new android.widget.ScrollView(this);
+        android.widget.LinearLayout container = new android.widget.LinearLayout(this);
+        container.setOrientation(android.widget.LinearLayout.VERTICAL);
+        container.setPadding(pad, pad, pad, pad);
+        scrollView.addView(container);
+
+        android.widget.Spinner typeSpinner = new android.widget.Spinner(this);
+        com.mashvpn.riotech.proxy.ProxyType[] types = com.mashvpn.riotech.proxy.ProxyType.values();
+        String[] typeNames = new String[types.length];
+        for (int i = 0; i < types.length; i++) {
+            typeNames[i] = types[i].getDisplayName();
+        }
+        typeSpinner.setAdapter(new android.widget.ArrayAdapter<>(
+                this, android.R.layout.simple_spinner_dropdown_item, typeNames));
+        container.addView(typeSpinner);
+
+        android.widget.EditText nameEt = new android.widget.EditText(this);
+        nameEt.setHint("Profile Name (e.g. My SOCKS5)");
+        container.addView(nameEt);
+
+        android.widget.EditText hostEt = new android.widget.EditText(this);
+        hostEt.setHint("Proxy Host / IP");
+        container.addView(hostEt);
+
+        android.widget.EditText portEt = new android.widget.EditText(this);
+        portEt.setHint("Port (e.g. 1080 or 8080)");
+        portEt.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        container.addView(portEt);
+
+        android.widget.EditText userEt = new android.widget.EditText(this);
+        userEt.setHint("Username (optional)");
+        container.addView(userEt);
+
+        android.widget.EditText passEt = new android.widget.EditText(this);
+        passEt.setHint("Password (optional)");
+        passEt.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        container.addView(passEt);
+
+        android.widget.EditText sniEt = new android.widget.EditText(this);
+        sniEt.setHint("SNI Host (optional)");
+        container.addView(sniEt);
+
+        android.widget.EditText payloadEt = new android.widget.EditText(this);
+        payloadEt.setHint("Custom Payload (optional)");
+        payloadEt.setMinLines(2);
+        container.addView(payloadEt);
+
+        new AlertDialog.Builder(this)
+                .setTitle("Add Proxy Profile")
+                .setView(scrollView)
+                .setPositiveButton("Save & Use", (d, w) -> {
+                    String host = hostEt.getText().toString().trim();
+                    int port = 0;
+                    try {
+                        port = Integer.parseInt(portEt.getText().toString().trim());
+                    } catch (NumberFormatException ignored) {
+                    }
+                    com.mashvpn.riotech.proxy.ProxyType type = types[typeSpinner.getSelectedItemPosition()];
+                    String profileName = nameEt.getText().toString().trim();
+                    if (TextUtils.isEmpty(profileName)) {
+                        profileName = type.getDisplayName() + " Proxy";
+                    }
+                    String sni = sniEt.getText().toString().trim();
+                    String payload = payloadEt.getText().toString();
+                    com.mashvpn.riotech.proxy.ProxyConfig cfg = new com.mashvpn.riotech.proxy.ProxyConfig(
+                            java.util.UUID.randomUUID().toString(),
+                            profileName,
+                            type,
+                            host,
+                            port,
+                            userEt.getText().toString(),
+                            passEt.getText().toString(),
+                            sni,
+                            !TextUtils.isEmpty(sni),
+                            payload,
+                            !TextUtils.isEmpty(payload),
+                            System.currentTimeMillis()
+                    );
+                    if (!cfg.isValid()) {
+                        Toast.makeText(this, "Invalid proxy host or port", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    proxyManager.save(cfg);
+                    proxyManager.setActiveProxyId(cfg.getId());
+                    Toast.makeText(this, "Proxy profile saved: " + cfg.getEndpointSummary(), Toast.LENGTH_SHORT).show();
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
     }
 
     private void handlePickedFile(@Nullable Uri uri) {

@@ -215,24 +215,6 @@
                         android:textSize="14sp" />
                 </LinearLayout>
 
-                <!-- Proxy as VPN Quick Button -->
-                <TextView
-                    android:id="@+id/proxyConfigBtn"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    android:background="@drawable/bg_card_outline"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:fontFamily="sans-serif-medium"
-                    android:paddingStart="16dp"
-                    android:paddingTop="8dp"
-                    android:paddingEnd="16dp"
-                    android:paddingBottom="8dp"
-                    android:text="Proxy as VPN: Off"
-                    android:textColor="@color/ink_primary"
-                    android:textSize="13sp" />
-
                 <!-- Telemetry Metrics Card -->
                 <LinearLayout
                     android:id="@+id/telemetryCard"

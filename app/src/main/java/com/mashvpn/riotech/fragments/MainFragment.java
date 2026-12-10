@@ -179,15 +179,7 @@ public class MainFragment extends Fragment implements ChangeServer {
     }
 
     private void refreshProxySummary() {
-        if (binding == null || getContext() == null) return;
-        binding.proxyConfigBtn.setOnClickListener(v -> showProxyConfigDialog());
-        com.mashvpn.riotech.proxy.ProxyConfig active =
-                new com.mashvpn.riotech.proxy.ProxyManager(getContext()).getActiveProxy();
-        if (active != null && active.isValid()) {
-            binding.proxyConfigBtn.setText("Proxy: " + active.getEndpointSummary());
-        } else {
-            binding.proxyConfigBtn.setText("Proxy as VPN: Off (Tap to set)");
-        }
+        // Proxy selection is now managed under Custom VPN Profiles
     }
 
     private void refreshCustomConfigSummary() {
