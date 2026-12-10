@@ -303,7 +303,8 @@ public class MainFragment extends Fragment implements ChangeServer {
             String username = server.getOvpnUserName() == null ? "" : server.getOvpnUserName();
             String password = server.getOvpnUserPassword() == null ? "" : server.getOvpnUserPassword();
 
-            OpenVpnApi.startVpn(getContext(), server.getOvpn(), profileName, username, password);
+            String preparedOvpn = CustomConfigManager.prepareOvpnConfig(server.getOvpn());
+            OpenVpnApi.startVpn(getContext(), preparedOvpn, profileName, username, password);
             vpnStart = true;
             setStatus("CONNECTING");
         } catch (Exception e) {
