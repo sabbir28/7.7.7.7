@@ -380,6 +380,22 @@ public class MainFragment extends Fragment implements ChangeServer {
                 binding.connectingSpinner.setVisibility(View.GONE);
                 binding.knobIcon.setVisibility(View.VISIBLE);
                 animateToggleKnob(true);
+                com.mashvpn.riotech.utils.IpInfoFetcher.fetch(new com.mashvpn.riotech.utils.IpInfoFetcher.Callback() {
+                    @Override
+                    public void onResult(com.mashvpn.riotech.utils.IpInfoFetcher.IpInfo info) {
+                        if (binding != null && vpnStart && info != null) {
+                            String summary = info.formatSummary();
+                            if (!TextUtils.isEmpty(summary)) {
+                                binding.logTv.setText(summary);
+                            }
+                        }
+                    }
+
+                    @Override
+                    public void onError(String error) {
+                        // Keep default connected description on network lookup failure
+                    }
+                });
                 break;
 
             case "RECONNECTING":
@@ -404,7 +420,29 @@ public class MainFragment extends Fragment implements ChangeServer {
                 vpnStart = true;
                 binding.btnConnect.setBackgroundResource(R.drawable.bg_warp_track_connecting);
                 binding.statusTitle.setText(R.string.status_connecting);
-                binding.logTv.setText(R.string.status_connecting_desc);
+                switch (connectionState) {
+                    case "WAIT":
+                        binding.logTv.setText("Waiting for server response...");
+                        break;
+                    case "AUTH":
+                        binding.logTv.setText("Authenticating...");
+                        break;
+                    case "NONETWORK":
+                        binding.logTv.setText("Waiting for network...");
+                        break;
+                    case "GET_CONFIG":
+                        binding.logTv.setText("Fetching VPN configuration...");
+                        break;
+                    case "ASSIGN_IP":
+                        binding.logTv.setText("Assigning tunnel IP...");
+                        break;
+                    case "RESOLVE":
+                        binding.logTv.setText("Resolving server address...");
+                        break;
+                    default:
+                        binding.logTv.setText(R.string.status_connecting_desc);
+                        break;
+                }
                 binding.logTv.setTextColor(ContextCompat.getColor(getContext(), R.color.brand_orange_dark));
                 binding.statusShieldIcon.setImageResource(R.drawable.ic_shield_off);
                 binding.connectingSpinner.setVisibility(View.VISIBLE);
