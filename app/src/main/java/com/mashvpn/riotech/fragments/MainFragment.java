@@ -51,6 +51,7 @@ public class MainFragment extends Fragment implements ChangeServer {
     private Server server;
     private CheckInternetConnection connection;
     private boolean vpnStart = false;
+    private boolean useProxyMode = false;
     private boolean userInitiatedDisconnect = false;
     private boolean hadConnectionAttempt = false;
     private final java.util.LinkedList<String> vpnLogBuffer = new java.util.LinkedList<>();
@@ -274,7 +275,12 @@ public class MainFragment extends Fragment implements ChangeServer {
     }
 
     private void prepareVpn() {
-        if ((server == null || !server.hasValidConfig()) && !hasActiveProxy()) {
+        if (useProxyMode) {
+            if (!hasActiveProxy()) {
+                showProxyConfigDialog();
+                return;
+            }
+        } else if (server == null || !server.hasValidConfig()) {
             showNoConfigPrompt();
             return;
         }
@@ -341,7 +347,7 @@ public class MainFragment extends Fragment implements ChangeServer {
             setStatus("DISCONNECTED");
             return;
         }
-        if (server == null || !server.hasValidConfig()) {
+        if (useProxyMode) {
             if (hasActiveProxy()) {
                 Intent proxyIntent = new Intent(getContext(), com.mashvpn.riotech.proxy.ProxyVpnService.class);
                 proxyIntent.setAction(com.mashvpn.riotech.proxy.ProxyVpnService.ACTION_CONNECT);
@@ -350,6 +356,11 @@ public class MainFragment extends Fragment implements ChangeServer {
                 setStatus("CONNECTING");
                 return;
             }
+            setStatus("DISCONNECTED");
+            showProxyConfigDialog();
+            return;
+        }
+        if (server == null || !server.hasValidConfig()) {
             setStatus("DISCONNECTED");
             showNoConfigPrompt();
             return;
@@ -571,10 +582,10 @@ public class MainFragment extends Fragment implements ChangeServer {
                 .setSingleChoiceItems(items, checked, (d, which) -> {
                     com.mashvpn.riotech.proxy.ProxyConfig selected = allProxies.get(which);
                     proxyManager.setActiveProxyId(selected.getId());
-                    server = null;
+                    useProxyMode = true;
                     refreshProxySummary();
                     if (binding != null) {
-                        binding.serverSubtitle.setText("Proxy Profile · " + selected.getEndpointSummary());
+                        binding.serverSubtitle.setText("Mode: Proxy · " + selected.getEndpointSummary());
                     }
                     d.dismiss();
                     showToast("Selected: " + selected.getEndpointSummary());
@@ -582,8 +593,9 @@ public class MainFragment extends Fragment implements ChangeServer {
                 .setPositiveButton("+ Add New", (d, w) -> showAddEditProxyDialog(null))
                 .setNeutralButton("Turn Off", (d, w) -> {
                     proxyManager.setActiveProxyId("");
+                    useProxyMode = false;
                     refreshProxySummary();
-                    showToast("Proxy turned off");
+                    showToast("Switched to OpenVPN mode");
                 })
                 .setNegativeButton("Close", null)
                 .show();
@@ -693,10 +705,10 @@ public class MainFragment extends Fragment implements ChangeServer {
                     }
                     proxyManager.save(cfg);
                     proxyManager.setActiveProxyId(cfg.getId());
-                    server = null;
+                    useProxyMode = true;
                     refreshProxySummary();
                     if (binding != null) {
-                        binding.serverSubtitle.setText("Proxy Profile · " + cfg.getEndpointSummary());
+                        binding.serverSubtitle.setText("Mode: Proxy · " + cfg.getEndpointSummary());
                     }
                     showToast("Proxy profile active: " + cfg.getEndpointSummary());
                 })
