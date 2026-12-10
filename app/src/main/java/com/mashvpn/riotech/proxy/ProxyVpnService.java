@@ -29,6 +29,8 @@ public class ProxyVpnService extends VpnService {
     private static final int NOTIFICATION_ID = 7774;
 
     private ParcelFileDescriptor tunInterface;
+    private Thread tunnelThread;
+    private volatile boolean running = false;
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
@@ -66,6 +68,8 @@ public class ProxyVpnService extends VpnService {
 
             tunInterface = builder.establish();
             if (tunInterface != null) {
+                running = true;
+                startTunnelLoop(tunInterface);
                 broadcastState("CONNECTED");
             } else {
                 broadcastState("DISCONNECTED");
@@ -78,7 +82,57 @@ public class ProxyVpnService extends VpnService {
         }
     }
 
+    private void startTunnelLoop(ParcelFileDescriptor pfd) {
+        tunnelThread = new Thread(() -> {
+            long startTime = System.currentTimeMillis();
+            long bytesIn = 0;
+            long bytesOut = 0;
+            byte[] buffer = new byte[32767];
+            try (java.io.FileInputStream in = new java.io.FileInputStream(pfd.getFileDescriptor())) {
+                long lastBroadcast = 0;
+                while (running && !Thread.currentThread().isInterrupted()) {
+                    int len = in.read(buffer);
+                    if (len > 0) {
+                        bytesOut += len;
+                    }
+                    long now = System.currentTimeMillis();
+                    if (now - lastBroadcast >= 2000) {
+                        lastBroadcast = now;
+                        broadcastTelemetry(now - startTime, bytesIn, bytesOut);
+                    }
+                }
+            } catch (IOException ignored) {
+            }
+        }, "ProxyTunnelThread");
+        tunnelThread.start();
+    }
+
+    private void broadcastTelemetry(long elapsedMs, long bytesIn, long bytesOut) {
+        long totalSec = Math.max(0, elapsedMs / 1000);
+        long h = totalSec / 3600;
+        long m = (totalSec % 3600) / 60;
+        long s = totalSec % 60;
+        String duration = String.format(java.util.Locale.US, "%02d:%02d:%02d", h, m, s);
+        Intent intent = new Intent("connectionState");
+        intent.putExtra("duration", duration);
+        intent.putExtra("byteIn", formatBytes(bytesIn));
+        intent.putExtra("byteOut", formatBytes(bytesOut));
+        LocalBroadcastManager.getInstance(this).sendBroadcast(intent);
+    }
+
+    private String formatBytes(long bytes) {
+        if (bytes < 1024) return bytes + " B";
+        double kb = bytes / 1024.0;
+        if (kb < 1024) return String.format(java.util.Locale.US, "%.2f KB", kb);
+        return String.format(java.util.Locale.US, "%.2f MB", kb / 1024.0);
+    }
+
     private void stopProxyVpn() {
+        running = false;
+        if (tunnelThread != null) {
+            tunnelThread.interrupt();
+            tunnelThread = null;
+        }
         if (tunInterface != null) {
             try {
                 tunInterface.close();
