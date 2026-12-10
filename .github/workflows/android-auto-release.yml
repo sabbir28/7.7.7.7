@@ -78,26 +78,32 @@ jobs:
           echo "version_name=${VERSION_NAME}" >> "$GITHUB_OUTPUT"
           echo "release_tag=${RELEASE_TAG}" >> "$GITHUB_OUTPUT"
 
-      - name: Decode persistent release keystore
+      - name: Prepare persistent release keystore
+        id: keystore
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
-            echo "::error::Missing signing secrets! Set KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, and KEY_PASSWORD in GitHub Repository Secrets."
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
+            echo "Using signing keystore from GitHub Secrets."
+            mkdir -p signing
+            echo "$KEYSTORE_BASE64" | base64 --decode > signing/7777-release.jks
+            {
+              echo "ANDROID_KEYSTORE_PATH=${{ github.workspace }}/signing/7777-release.jks"
+              echo "ANDROID_KEYSTORE_PASSWORD=${KEYSTORE_PASSWORD}"
+              echo "ANDROID_KEY_ALIAS=${KEY_ALIAS}"
+              echo "ANDROID_KEY_PASSWORD=${KEY_PASSWORD}"
+            } >> "$GITHUB_ENV"
+          elif [ -f "signing/7777-release.jks" ] && [ -f "signing/keystore.properties" ]; then
+            echo "Using committed signing/7777-release.jks and signing/keystore.properties."
+          else
+            echo "::error::No release keystore found in GitHub Secrets or signing/ directory."
             exit 1
           fi
-          mkdir -p signing
-          echo "$KEYSTORE_BASE64" | base64 --decode > signing/7777-release.jks
 
       - name: Build signed Release APK & AAB
-        env:
-          ANDROID_KEYSTORE_PATH: ${{ github.workspace }}/signing/7777-release.jks
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           ./gradlew assembleRelease bundleRelease \
             -PversionCode=${{ steps.version.outputs.version_code }} \

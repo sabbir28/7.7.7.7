@@ -2,19 +2,15 @@
 
 This directory holds the **public verification files** for **7.7.7.7** (`com.sevenvpn.app`) so every automated GitHub Actions release is signed with the exact same certificate and never causes Android signature mismatch errors.
 
-## Tracked Public Files (Safe in Git)
+## Included Keystore & Public Verification Files
+- `7777-release.jks` & `keystore.properties` — Persistent PKCS12 release keystore & config used automatically by Gradle and GitHub Actions so every release shares the exact same signature.
 - `7777-public-cert.pem` — X.509 public signing certificate
 - `7777-public-cert.der` — Binary X.509 public certificate
 - `7777-public-key.pem` — RSA-2048 public key (`SubjectPublicKeyInfo`)
 - `7777-signature-info.txt` — SHA-1 & SHA-256 certificate fingerprints
 
-## Private Files (Gitignored — Never Commit)
-- `7777-release.jks` — Persistent PKCS12 release keystore
-- `keystore.properties` — Local release signing credentials
-- `7777-keystore.b64.txt` — Base64-encoded keystore for GitHub Actions
-
-## One-Time GitHub Secrets Setup
-Add these 4 secrets in **GitHub Repository → Settings → Secrets and variables → Actions** (or run `./signing/setup-github-secrets.ps1` if using `gh` CLI):
+## Optional Override with GitHub Secrets
+Out of the box, `.github/workflows/android-auto-release.yml` automatically uses `signing/7777-release.jks` + `signing/keystore.properties`. If you later want to store the signing key solely in GitHub Secrets (for example on a public Play Store repository), set these 4 secrets in **GitHub Repository → Settings → Secrets and variables → Actions** (or run `./signing/setup-github-secrets.ps1`):
 
 | Secret Name | Source File |
 |---|---|
