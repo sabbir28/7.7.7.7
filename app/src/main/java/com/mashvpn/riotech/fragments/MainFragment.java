@@ -52,6 +52,7 @@ public class MainFragment extends Fragment implements ChangeServer {
     private CheckInternetConnection connection;
     private boolean vpnStart = false;
     private boolean useProxyMode = false;
+    private com.mashvpn.riotech.proxy.LocalTlsSniProxy activeSniProxy;
     private boolean userInitiatedDisconnect = false;
     private boolean hadConnectionAttempt = false;
     private final java.util.LinkedList<String> vpnLogBuffer = new java.util.LinkedList<>();
@@ -299,6 +300,10 @@ public class MainFragment extends Fragment implements ChangeServer {
             userInitiatedDisconnect = true;
             hadConnectionAttempt = false;
             OpenVPNThread.stop();
+            if (activeSniProxy != null) {
+                activeSniProxy.stop();
+                activeSniProxy = null;
+            }
             if (getContext() != null) {
                 Intent stopProxy = new Intent(getContext(), com.mashvpn.riotech.proxy.ProxyVpnService.class);
                 stopProxy.setAction(com.mashvpn.riotech.proxy.ProxyVpnService.ACTION_DISCONNECT);
@@ -369,6 +374,20 @@ public class MainFragment extends Fragment implements ChangeServer {
             String password = server.getOvpnUserPassword() == null ? "" : server.getOvpnUserPassword();
 
             String preparedOvpn = CustomConfigManager.prepareOvpnConfig(server.getOvpn());
+            com.mashvpn.riotech.proxy.SniConfig sniConfig =
+                    com.mashvpn.riotech.proxy.SniConfig.load(getContext());
+            if (sniConfig.isEnabled() && sniConfig.isValid() && !TextUtils.isEmpty(sniConfig.getHostname())) {
+                String[] endpoint = extractRemoteHostPort(preparedOvpn);
+                if (endpoint != null) {
+                    if (activeSniProxy != null) {
+                        activeSniProxy.stop();
+                    }
+                    activeSniProxy = new com.mashvpn.riotech.proxy.LocalTlsSniProxy(
+                            endpoint[0], Integer.parseInt(endpoint[1]), sniConfig.getHostname());
+                    int localPort = activeSniProxy.start();
+                    preparedOvpn = rewriteRemoteForLocalSniProxy(preparedOvpn, localPort);
+                }
+            }
             OpenVpnApi.startVpn(getContext(), preparedOvpn, profileName, username, password);
             vpnStart = true;
             setStatus("CONNECTING");
@@ -818,6 +837,50 @@ public class MainFragment extends Fragment implements ChangeServer {
             return "Connection timed out.";
         }
         return "VPN disconnected unexpectedly.";
+    }
+
+    private String[] extractRemoteHostPort(String ovpn) {
+        if (TextUtils.isEmpty(ovpn)) return null;
+        for (String rawLine : ovpn.split("\n")) {
+            String line = rawLine.trim();
+            if (line.isEmpty() || line.startsWith("#") || line.startsWith(";")) continue;
+            String[] parts = line.split("\\s+");
+            if (parts.length >= 3 && "remote".equalsIgnoreCase(parts[0])) {
+                return new String[]{parts[1], parts[2]};
+            }
+        }
+        return null;
+    }
+
+    private String rewriteRemoteForLocalSniProxy(String ovpn, int localPort) {
+        StringBuilder sb = new StringBuilder();
+        boolean replacedRemote = false;
+        boolean replacedProto = false;
+        for (String rawLine : ovpn.split("\n")) {
+            String line = rawLine.trim();
+            if (!line.startsWith("#") && !line.startsWith(";")) {
+                String lower = line.toLowerCase(java.util.Locale.US);
+                if (lower.startsWith("remote ")) {
+                    if (!replacedRemote) {
+                        sb.append("remote 127.0.0.1 ").append(localPort).append("\n");
+                        replacedRemote = true;
+                    }
+                    continue;
+                }
+                if (lower.startsWith("proto ")) {
+                    if (!replacedProto) {
+                        sb.append("proto tcp\n");
+                        replacedProto = true;
+                    }
+                    continue;
+                }
+            }
+            sb.append(rawLine).append("\n");
+        }
+        if (!replacedProto) {
+            sb.append("proto tcp\n");
+        }
+        return sb.toString().trim();
     }
 
     private void showDisconnectErrorDialog() {
