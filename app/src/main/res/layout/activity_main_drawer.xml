@@ -4,9 +4,8 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical"
+    android:background="@color/bg_canvas"
     tools:context=".MainActivity">
-
 
     <androidx.drawerlayout.widget.DrawerLayout
         android:id="@+id/drawer_layout"
@@ -14,23 +13,21 @@
         android:layout_height="match_parent"
         tools:openDrawer="start">
 
-
         <include
             layout="@layout/activity_main"
             android:layout_width="match_parent"
             android:layout_height="match_parent" />
 
-
         <com.google.android.material.navigation.NavigationView
             android:id="@+id/nav_view"
-            android:layout_width="wrap_content"
+            android:layout_width="290dp"
             android:layout_height="match_parent"
             android:layout_gravity="start"
+            android:background="@color/drawer_bg"
             android:fitsSystemWindows="true"
             app:headerLayout="@layout/nav_header"
-            app:itemIconTint="@color/bg"
-            app:itemTextColor="@color/bg"
-            android:background="@color/main_background"
+            app:itemIconTint="@color/brand_orange"
+            app:itemTextColor="@color/white"
             app:menu="@menu/main_menu" />
 
     </androidx.drawerlayout.widget.DrawerLayout>

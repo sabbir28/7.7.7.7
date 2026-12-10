@@ -1,19 +1,75 @@
 <resources>
-    <string name="app_name">Mash VPN</string>
-    <string name="connection_close_confirm">Disconnect current VPN Connection?</string>
-    <string name="yes">YES</string>
-    <string name="no">NO</string>
+    <string name="app_name">7.7.7.7</string>
+    <string name="app_tagline">Private Encrypted Tunnel</string>
+    <string name="app_plus_name">7.7.7.7+</string>
 
-    <!--Put Your Price-->
-    <string name="vip_price_month">USD 199</string>
-    <string name="vip_price_3month">USD 349</string>
-    <string name="vip_price_6month">USD 549</string>
-    <string name="vip_price_12month">USD 949</string>
+    <!-- Connection States -->
+    <string name="status_disconnected">Disconnected</string>
+    <string name="status_disconnected_desc">Your Internet is not private</string>
+    <string name="status_connecting">Connecting…</string>
+    <string name="status_connecting_desc">Establishing encrypted 7.7.7.7 tunnel…</string>
+    <string name="status_reconnecting">Reconnecting…</string>
+    <string name="status_connected">Connected</string>
+    <string name="status_connected_desc">Your Internet is private</string>
+    <string name="tap_to_connect">Tap the switch to connect</string>
 
-    <string name="admob_app_id">ca-app-pub-3940256099942544~3347511713</string>
-    <string name="privacy_policy_link">https://sites.google.com/view/mashvpn/home</string>
-    <string name="love">Made With <font color='red'>&#x2764;&#xfe0f;</font> in Bangladesh</string>
-    <string name="terms_link">em</string>
+    <!-- Dialogs -->
+    <string name="connection_close_confirm">Disconnect your active 7.7.7.7 VPN session?</string>
+    <string name="yes">Disconnect</string>
+    <string name="no">Stay Connected</string>
 
+    <!-- Home Dashboard -->
+    <string name="active_profile_label">Active Connection</string>
+    <string name="select_server_hint">Choose a server or custom config</string>
+    <string name="custom_config_title">Custom VPN Config</string>
+    <string name="custom_config_subtitle">Import or paste .ovpn profile</string>
+    <string name="mode_warp_badge">PRIVATE TUNNEL</string>
+    <string name="mode_custom_badge">CUSTOM OVPN</string>
+    <string name="label_duration">DURATION</string>
+    <string name="label_download">DOWNLOAD</string>
+    <string name="label_upload">UPLOAD</string>
 
+    <!-- Servers Screen -->
+    <string name="servers_title">Locations &amp; Configs</string>
+    <string name="tab_free">Free</string>
+    <string name="tab_premium">7.7.7.7+</string>
+    <string name="tab_custom">Custom</string>
+    <string name="empty_servers_title">No cloud servers available</string>
+    <string name="empty_servers_desc">Check your network or import your own .ovpn configuration file to connect directly.</string>
+    <string name="import_custom_cta">Import Custom Config</string>
+
+    <!-- Custom Config Screen -->
+    <string name="custom_configs_screen_title">Custom VPN Configs</string>
+    <string name="btn_import_ovpn">Import .ovpn File</string>
+    <string name="btn_paste_ovpn">Paste / Write Config</string>
+    <string name="empty_custom_title">No custom configs yet</string>
+    <string name="empty_custom_desc">Import an OpenVPN (.ovpn) file from your device or paste a configuration block to connect through your own server.</string>
+    <string name="editor_title_add">Add Custom Config</string>
+    <string name="editor_title_edit">Edit Custom Config</string>
+    <string name="hint_profile_name">Profile Name (e.g. Office VPN)</string>
+    <string name="hint_ovpn_content">Paste OpenVPN (.ovpn) configuration…</string>
+    <string name="hint_username">Username (optional)</string>
+    <string name="hint_password">Password (optional)</string>
+    <string name="btn_paste_clipboard">Paste</string>
+    <string name="btn_validate_save">Validate &amp; Save</string>
+    <string name="btn_cancel">Cancel</string>
+    <string name="auth_hint_detected">Authentication directive detected (auth-user-pass)</string>
+
+    <!-- Drawer & Share -->
+    <string name="menu_custom_config">Custom VPN Configs</string>
+    <string name="menu_servers">Server Locations</string>
+    <string name="menu_pro">Upgrade to 7.7.7.7+</string>
+    <string name="menu_share">Share 7.7.7.7</string>
+    <string name="menu_rate">Rate 7.7.7.7</string>
+    <string name="menu_policy">Privacy Policy</string>
+    <string name="share_message">Protect your privacy with 7.7.7.7 — fast encrypted VPN with custom .ovpn profile support.</string>
+
+    <!-- Pricing -->
+    <string name="vip_price_month">USD 4.99 / mo</string>
+    <string name="vip_price_3month">USD 11.99 / 3 mo</string>
+    <string name="vip_price_6month">USD 19.99 / 6 mo</string>
+    <string name="vip_price_12month">USD 34.99 / yr</string>
+
+    <string name="privacy_policy_link">https://example.com/7777-privacy</string>
+    <string name="terms_link">https://example.com/7777-terms</string>
 </resources>

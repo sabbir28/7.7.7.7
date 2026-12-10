@@ -13,4 +13,9 @@
 .externalNativeBuild
 .cxx
 
-
+# Private signing secrets (never commit private keys)
+*.jks
+*.keystore
+signing/keystore.properties
+signing/7777-keystore.b64.txt
+/release-dist

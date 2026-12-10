@@ -21,17 +21,15 @@ import com.mashvpn.riotech.pro.ProConfig;
 import java.util.ArrayList;
 import java.util.List;
 
-
-
 public class VipServerAdapter extends RecyclerView.Adapter<VipServerAdapter.MyViewHolder> {
 
-    ArrayList<Server> serverLists;
-    Context mContext;
-    OnSelectListener selectListener;
+    private final ArrayList<Server> serverLists;
+    private final Context mContext;
+    private OnSelectListener selectListener;
 
     public VipServerAdapter(Context context) {
         this.mContext = context;
-        serverLists = new ArrayList<>();
+        this.serverLists = new ArrayList<>();
     }
 
     @NonNull
@@ -43,18 +41,21 @@ public class VipServerAdapter extends RecyclerView.Adapter<VipServerAdapter.MyVi
 
     @Override
     public void onBindViewHolder(@NonNull MyViewHolder holder, int position) {
-
-        holder.serverCountry.setText(serverLists.get(position).getCountry());
+        Server server = serverLists.get(position);
+        holder.serverCountry.setText(server.getCountry());
         Glide.with(mContext)
-                .load(serverLists.get(position).getFlagUrl())
+                .load(server.getFlagUrl())
+                .placeholder(R.drawable.ic_globe)
+                .error(R.drawable.ic_globe)
                 .into(holder.serverIcon);
 
         holder.itemView.setOnClickListener(v -> {
-
             if (ProConfig.isPremium(mContext)) {
-                selectListener.onSelected(serverLists.get(position));
+                if (selectListener != null) {
+                    selectListener.onSelected(server);
+                }
             } else {
-                Toast.makeText(mContext, "Upgrade App to use premium servers.", Toast.LENGTH_SHORT).show();
+                Toast.makeText(mContext, "Upgrade to 7.7.7.7+ to use Plus servers.", Toast.LENGTH_SHORT).show();
                 mContext.startActivity(new Intent(mContext, PremiumActivity.class));
             }
         });

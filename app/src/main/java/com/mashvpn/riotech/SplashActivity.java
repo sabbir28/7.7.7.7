@@ -3,10 +3,10 @@ package com.mashvpn.riotech;
 import android.content.Intent;
 import android.os.Bundle;
 import android.util.Log;
-import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
 
+import com.android.volley.DefaultRetryPolicy;
 import com.android.volley.RequestQueue;
 import com.android.volley.toolbox.StringRequest;
 import com.android.volley.toolbox.Volley;
@@ -19,11 +19,10 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-
 public class SplashActivity extends AppCompatActivity {
 
-    Pref pref;
     private static final String LOG_TAG = "SplashActivity";
+    private Pref pref;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -41,27 +40,32 @@ public class SplashActivity extends AppCompatActivity {
                 if (jsonArray.length() > 0) {
                     JSONObject object = (JSONObject) jsonArray.get(0);
                     Const.SERVERS = object.optString("servers", "");
-                    if (pref.getServer().getOvpn() == null || pref.getServer().getOvpn().length() < 5) {
+                    if (!pref.isCustomActive() && !pref.getServer().hasValidConfig()) {
                         setSingleServer();
                     }
                 }
-                startActivity(new Intent(SplashActivity.this, MainActivity.class));
-                finish();
             } catch (Exception e) {
                 Log.d(LOG_TAG, "Error parsing json: " + e.getMessage());
-                // Fallback to offline/default
-                startActivity(new Intent(SplashActivity.this, MainActivity.class));
-                finish();
             }
+            openMain();
         }, error -> {
             Log.d(LOG_TAG, "Network error: " + error.toString());
-            // Fallback to offline/default
-            startActivity(new Intent(SplashActivity.this, MainActivity.class));
-            finish();
+            openMain();
         });
+
+        request.setRetryPolicy(new DefaultRetryPolicy(
+                2500,
+                0,
+                DefaultRetryPolicy.DEFAULT_BACKOFF_MULT
+        ));
 
         RequestQueue queue = Volley.newRequestQueue(SplashActivity.this);
         queue.add(request);
+    }
+
+    private void openMain() {
+        startActivity(new Intent(SplashActivity.this, MainActivity.class));
+        finish();
     }
 
     private void setSingleServer() {

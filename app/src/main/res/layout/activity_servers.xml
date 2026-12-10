@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:background="@color/bg_canvas"
     android:orientation="vertical"
     tools:context=".activity.ServersActivity">
 
@@ -13,34 +14,32 @@
 
     <com.google.android.material.tabs.TabLayout
         android:id="@+id/tabLayout"
-
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_below="@id/toolbar"
-        android:layout_alignParentBottom="false"
-        android:background="@color/main_background"
-        android:minHeight="?actionBarSize"
+        android:layout_height="48dp"
+        android:background="@color/surface_card"
         app:tabGravity="fill"
-        app:tabIndicatorColor="@color/bg"
-        app:tabIndicatorHeight="4dp"
+        app:tabIndicatorColor="@color/brand_orange"
+        app:tabIndicatorHeight="3dp"
         app:tabMode="fixed"
-        app:tabSelectedTextColor="@color/bg"
-        app:tabTextColor="#C7D6E3" />
+        app:tabSelectedTextColor="@color/brand_orange_dark"
+        app:tabTextColor="@color/ink_secondary" />
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/border_hairline" />
 
     <androidx.viewpager.widget.ViewPager
         android:id="@+id/viewPager"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_above="@id/ad_container_servers"
-        android:layout_below="@id/tabLayout"/>
-
+        android:layout_height="0dp"
+        android:layout_weight="1" />
 
     <LinearLayout
         android:id="@+id/ad_container_servers"
         android:layout_width="match_parent"
-        android:background="@color/colorPrimary"
         android:layout_height="wrap_content"
-        android:layout_alignParentBottom="true"
-        android:orientation="vertical" />
+        android:orientation="vertical"
+        android:visibility="gone" />
 
-</RelativeLayout>
+</LinearLayout>

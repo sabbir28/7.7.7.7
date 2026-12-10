@@ -1,0 +1,173 @@
+name: 7.7.7.7 Auto Build & Release
+
+on:
+  push:
+    branches:
+      - main
+      - master
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      release_version:
+        description: 'Optional version name override (e.g. 2.1.0)'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-publish:
+    name: Build, Sign & Publish 7.7.7.7
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Prepare Linux Gradle properties
+        run: |
+          sed -i '/org.gradle.java.home/d' gradle.properties
+          chmod +x gradlew
+
+      - name: Compute release version
+        id: version
+        shell: bash
+        run: |
+          VERSION_CODE=$((GITHUB_RUN_NUMBER + 10))
+          if [[ "${{ github.ref }}" == refs/tags/v* ]]; then
+            RAW_TAG="${GITHUB_REF#refs/tags/}"
+            VERSION_NAME="${RAW_TAG#v}"
+            RELEASE_TAG="${RAW_TAG}"
+          elif [[ -n "${{ github.event.inputs.release_version }}" ]]; then
+            VERSION_NAME="${{ github.event.inputs.release_version }}"
+            RELEASE_TAG="v${VERSION_NAME}"
+          else
+            VERSION_NAME="2.0.${GITHUB_RUN_NUMBER}"
+            RELEASE_TAG="v${VERSION_NAME}"
+          fi
+          echo "version_code=${VERSION_CODE}" >> "$GITHUB_OUTPUT"
+          echo "version_name=${VERSION_NAME}" >> "$GITHUB_OUTPUT"
+          echo "release_tag=${RELEASE_TAG}" >> "$GITHUB_OUTPUT"
+
+      - name: Decode persistent release keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+            echo "::error::Missing signing secrets! Set KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, and KEY_PASSWORD in GitHub Repository Secrets."
+            exit 1
+          fi
+          mkdir -p signing
+          echo "$KEYSTORE_BASE64" | base64 --decode > signing/7777-release.jks
+
+      - name: Build signed Release APK & AAB
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ github.workspace }}/signing/7777-release.jks
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          ./gradlew assembleRelease bundleRelease \
+            -PversionCode=${{ steps.version.outputs.version_code }} \
+            -PversionName=${{ steps.version.outputs.version_name }} \
+            --no-daemon --stacktrace
+
+      - name: Verify APK signature matches pinned public certificate
+        id: verify
+        run: |
+          mkdir -p release-dist
+          APK_SRC=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
+          AAB_SRC=$(find app/build/outputs/bundle/release -name "*.aab" | head -n 1)
+          if [ -z "$APK_SRC" ] || [ -z "$AAB_SRC" ]; then
+            echo "::error::Release APK or AAB not found!"
+            exit 1
+          fi
+
+          APK_OUT="release-dist/7.7.7.7-${{ steps.version.outputs.release_tag }}.apk"
+          AAB_OUT="release-dist/7.7.7.7-${{ steps.version.outputs.release_tag }}.aab"
+          cp "$APK_SRC" "$APK_OUT"
+          cp "$AAB_SRC" "$AAB_OUT"
+
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
+          "$APKSIGNER" verify --verbose --print-certs "$APK_OUT" | tee release-dist/signature-verify.txt
+
+          APK_CERT_SHA256=$(grep -i "Signer #1 certificate SHA-256 digest:" release-dist/signature-verify.txt | awk '{print tolower($NF)}')
+          EXPECTED_SHA256=$(openssl x509 -in signing/7777-public-cert.pem -noout -fingerprint -sha256 | sed 's/.*=//; s/://g' | tr '[:upper:]' '[:lower:]')
+
+          echo "APK cert SHA-256:      $APK_CERT_SHA256"
+          echo "Expected cert SHA-256: $EXPECTED_SHA256"
+
+          if [ "$APK_CERT_SHA256" != "$EXPECTED_SHA256" ]; then
+            echo "::error::Signature mismatch! APK was not signed with the expected 7.7.7.7 release certificate."
+            exit 1
+          fi
+
+          cp signing/7777-public-cert.pem release-dist/
+          cp signing/7777-public-key.pem release-dist/
+
+          (cd release-dist && sha256sum *.apk *.aab *.pem > SHA256SUMS.txt)
+          APK_SHA256=$(sha256sum "$APK_OUT" | awk '{print $1}')
+
+          cat <<EOF > release-dist/release-manifest.json
+          {
+            "appName": "7.7.7.7",
+            "applicationId": "com.sevenvpn.app",
+            "versionCode": ${{ steps.version.outputs.version_code }},
+            "versionName": "${{ steps.version.outputs.version_name }}",
+            "tag": "${{ steps.version.outputs.release_tag }}",
+            "apkFile": "7.7.7.7-${{ steps.version.outputs.release_tag }}.apk",
+            "aabFile": "7.7.7.7-${{ steps.version.outputs.release_tag }}.aab",
+            "apkSha256": "${APK_SHA256}",
+            "certSha256": "${EXPECTED_SHA256}"
+          }
+          EOF
+
+      - name: Upload workflow build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: 7.7.7.7-${{ steps.version.outputs.release_tag }}
+          path: release-dist/*
+          retention-days: 30
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.version.outputs.release_tag }}
+          name: 7.7.7.7 ${{ steps.version.outputs.release_tag }}
+          generate_release_notes: true
+          make_latest: true
+          body: |
+            Automated signed release for **7.7.7.7** (`com.sevenvpn.app`).
+
+            - **Version:** `${{ steps.version.outputs.version_name }}` (`versionCode: ${{ steps.version.outputs.version_code }}`)
+            - **Signing Certificate:** Verified against `7777-public-cert.pem`
+            - **Included Files:** Signed APK, Google Play AAB, Public Key/Certificate, `SHA256SUMS.txt`, and `release-manifest.json`
+          files: |
+            release-dist/7.7.7.7-${{ steps.version.outputs.release_tag }}.apk
+            release-dist/7.7.7.7-${{ steps.version.outputs.release_tag }}.aab
+            release-dist/7777-public-cert.pem
+            release-dist/7777-public-key.pem
+            release-dist/SHA256SUMS.txt
+            release-dist/release-manifest.json
+

@@ -1,0 +1,32 @@
+﻿7.7.7.7 Release Signing Public Verification Info
+===============================================
+Key Alias: seven7777
+SHA-1:     FE:A5:18:44:18:5B:DC:C7:F7:20:4F:D8:15:E0:32:79:FA:8C:20:8B
+SHA-256:   06:B5:54:FA:6C:11:07:EB:E2:95:45:5E:0E:18:D9:32:EC:BC:68:5E:A0:BF:0C:87:65:33:2C:D8:CD:CC:9A:32
+
+Alias name: seven7777
+Creation date: Dec 10, 2026
+Entry type: PrivateKeyEntry
+Certificate chain length: 1
+Certificate[1]:
+Owner: CN=7.7.7.7 VPN, OU=Security, O=7.7.7.7, L=Global, ST=Network, C=US
+Issuer: CN=7.7.7.7 VPN, OU=Security, O=7.7.7.7, L=Global, ST=Network, C=US
+Serial number: b363c0b1f5e7621c
+Valid from: Thu Dec 10 16:32:08 GMT+06:00 2026 until: Mon Apr 27 16:32:08 GMT+06:00 2054
+Certificate fingerprints:
+	 SHA1: FE:A5:18:44:18:5B:DC:C7:F7:20:4F:D8:15:E0:32:79:FA:8C:20:8B
+	 SHA256: 06:B5:54:FA:6C:11:07:EB:E2:95:45:5E:0E:18:D9:32:EC:BC:68:5E:A0:BF:0C:87:65:33:2C:D8:CD:CC:9A:32
+Signature algorithm name: SHA384withRSA
+Subject Public Key Algorithm: 2048-bit RSA key
+Version: 3
+
+Extensions: 
+
+#1: ObjectId: 2.5.29.14 Criticality=false
+SubjectKeyIdentifier [
+KeyIdentifier [
+0000: 80 7C 15 46 69 2E 1E 12   8F 94 9B 2A 04 7B A5 23  ...Fi......*...#
+0010: 59 BD 72 8E                                        Y.r.
+]
+]
+

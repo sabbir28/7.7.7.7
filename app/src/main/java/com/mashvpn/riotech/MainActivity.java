@@ -1,6 +1,5 @@
 package com.mashvpn.riotech;
 
-import android.app.ProgressDialog;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
@@ -14,17 +13,22 @@ import androidx.fragment.app.FragmentManager;
 import androidx.fragment.app.FragmentTransaction;
 import androidx.lifecycle.MutableLiveData;
 
+import com.google.android.material.navigation.NavigationView;
+import com.mashvpn.riotech.activity.CustomConfigActivity;
+import com.mashvpn.riotech.activity.ServersActivity;
 import com.mashvpn.riotech.fragments.MainFragment;
 import com.mashvpn.riotech.model.Server;
 import com.mashvpn.riotech.pro.PremiumActivity;
 import com.mashvpn.riotech.utils.Pref;
-import com.google.android.material.navigation.NavigationView;
-
 
 public class MainActivity extends AppCompatActivity implements NavigationView.OnNavigationItemSelectedListener {
 
     public static final String TAG = "MainActivity";
-    private static final int REQUEST_CODE = 101;
+    public static final int REQUEST_CODE_SERVER = 101;
+    public static final int REQUEST_CODE_CUSTOM = 102;
+    public static final String EXTRA_SERVER = "server";
+    public static final String EXTRA_CONNECT_NOW = "connect_now";
+
     public MutableLiveData<Server> defaultServer = new MutableLiveData<>();
     private Fragment fragment;
     private DrawerLayout drawer;
@@ -37,9 +41,7 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
         setContentView(R.layout.activity_main_drawer);
 
         preference = new Pref(this);
-
         initializeAll();
-
         openScreen(fragment, false);
     }
 
@@ -58,6 +60,16 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
         } else {
             drawer.openDrawer(GravityCompat.START, true);
         }
+    }
+
+    public void openServersScreen() {
+        Intent intent = new Intent(this, ServersActivity.class);
+        startActivityForResult(intent, REQUEST_CODE_SERVER);
+    }
+
+    public void openCustomConfigScreen() {
+        Intent intent = new Intent(this, CustomConfigActivity.class);
+        startActivityForResult(intent, REQUEST_CODE_CUSTOM);
     }
 
     void openScreen(Fragment fragmentClass, boolean addToBackStack) {
@@ -87,13 +99,16 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
     public boolean onNavigationItemSelected(MenuItem item) {
         int id = item.getItemId();
 
-        if (id == R.id.nav_pro) {
+        if (id == R.id.nav_custom_config) {
+            openCustomConfigScreen();
+        } else if (id == R.id.nav_servers) {
+            openServersScreen();
+        } else if (id == R.id.nav_pro) {
             startActivity(new Intent(this, PremiumActivity.class));
         } else if (id == R.id.nav_share) {
             Intent sharingIntent = new Intent(Intent.ACTION_SEND);
             sharingIntent.setType("text/plain");
-            sharingIntent.putExtra(Intent.EXTRA_TEXT, "Hey I am Using *" +
-                    getString(R.string.app_name) + "* \n\nInstall This VPN for Unlimited SECURE SERVERS and UNLIMITED BANDWIDTH!");
+            sharingIntent.putExtra(Intent.EXTRA_TEXT, getString(R.string.share_message));
             sharingIntent.putExtra(Intent.EXTRA_SUBJECT, getString(R.string.app_name));
             startActivity(Intent.createChooser(sharingIntent, getString(R.string.app_name)));
         } else if (id == R.id.nav_rate) {
@@ -115,16 +130,21 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
 
-        if (resultCode == RESULT_OK) {
-            if (requestCode == REQUEST_CODE && data != null) {
-                activateServer = true;
-                Server server = data.getParcelableExtra("server");
-                defaultServer.postValue(server);
+        if (resultCode == RESULT_OK && data != null) {
+            if (requestCode == REQUEST_CODE_SERVER || requestCode == REQUEST_CODE_CUSTOM) {
+                Server server = data.getParcelableExtra(EXTRA_SERVER);
+                if (server != null) {
+                    activateServer = data.getBooleanExtra(EXTRA_CONNECT_NOW, true);
+                    preference.saveServer(server);
+                    defaultServer.postValue(server);
+                }
             }
         }
     }
 
-    public boolean isActivateServer() {
-        return activateServer;
+    public boolean consumeActivateServer() {
+        boolean shouldActivate = activateServer;
+        activateServer = false;
+        return shouldActivate;
     }
 }

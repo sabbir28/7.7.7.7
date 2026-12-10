@@ -29,11 +29,13 @@ public class PremiumActivity extends AppCompatActivity {
 
         TextView infotext = findViewById(R.id.infopro);
         if (infotext != null) {
-            infotext.setText("Subscription Information\n\n" +
-                    "Unlock all VIP servers and enjoy unlimited high-speed secure VPN access.\n\n" +
-                    "Status: " + (ProConfig.isPremium(this) ? "VIP Premium Active" : "Free Version"));
+            infotext.setText("7.7.7.7+ Benefits\n\n" +
+                    "• Priority access to all global 7.7.7.7+ edge locations\n" +
+                    "• Unlimited encrypted OpenVPN & custom .ovpn throughput\n" +
+                    "• Strict zero-log private routing\n\n" +
+                    "Current Status: " + (ProConfig.isPremium(this) ? "7.7.7.7+ Active" : "Standard (Free & Custom Configs Enabled)"));
         }
 
-        Utils.setTools("Premium Plan", PremiumActivity.this);
+        Utils.setTools(getString(R.string.app_plus_name), PremiumActivity.this);
     }
 }

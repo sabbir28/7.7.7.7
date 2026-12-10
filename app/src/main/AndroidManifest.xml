@@ -10,27 +10,36 @@
     <application
         android:name="com.mashvpn.riotech.App"
         android:allowBackup="true"
-        android:icon="@drawable/logo"
-        android:label="@string/app_name"
-        android:roundIcon="@drawable/logo"
-        android:supportsRtl="true"
         android:extractNativeLibs="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
         android:largeHeap="false"
-        tools:replace="android:extractNativeLibs"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
         android:theme="@style/AppTheme"
-        android:usesCleartextTraffic="true">
+        android:usesCleartextTraffic="true"
+        tools:replace="android:extractNativeLibs">
 
         <activity
             android:name="com.mashvpn.riotech.MainActivity"
-            android:exported="false"
-            />
+            android:exported="false" />
 
-        <activity android:name="com.mashvpn.riotech.pro.PremiumActivity" />
-        <activity android:name="com.mashvpn.riotech.activity.ServersActivity" />
+        <activity
+            android:name="com.mashvpn.riotech.pro.PremiumActivity"
+            android:exported="false" />
+
+        <activity
+            android:name="com.mashvpn.riotech.activity.ServersActivity"
+            android:exported="false" />
+
+        <activity
+            android:name="com.mashvpn.riotech.activity.CustomConfigActivity"
+            android:exported="false" />
 
         <activity
             android:name="com.mashvpn.riotech.SplashActivity"
-            android:exported="true">
+            android:exported="true"
+            android:theme="@style/SplashTheme">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -46,8 +55,8 @@
 
         <service
             android:name="de.blinkt.openvpn.core.OpenVPNService"
-            android:permission="android.permission.BIND_VPN_SERVICE"
-            android:exported="true">
+            android:exported="true"
+            android:permission="android.permission.BIND_VPN_SERVICE">
             <intent-filter>
                 <action android:name="android.net.VpnService" />
             </intent-filter>

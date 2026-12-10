@@ -2,58 +2,65 @@ package com.mashvpn.riotech.fragments;
 
 import static android.app.Activity.RESULT_OK;
 
+import android.animation.ObjectAnimator;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.net.VpnService;
 import android.os.Bundle;
-import android.os.RemoteException;
+import android.text.TextUtils;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.animation.DecelerateInterpolator;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
+import androidx.core.content.ContextCompat;
 import androidx.databinding.DataBindingUtil;
 import androidx.fragment.app.Fragment;
 import androidx.localbroadcastmanager.content.LocalBroadcastManager;
 
 import com.bumptech.glide.Glide;
 import com.mashvpn.riotech.MainActivity;
-import com.mashvpn.riotech.pro.PremiumActivity;
 import com.mashvpn.riotech.R;
-import com.mashvpn.riotech.activity.ServersActivity;
 import com.mashvpn.riotech.databinding.FragmentMainBinding;
 import com.mashvpn.riotech.interfaces.ChangeServer;
+import com.mashvpn.riotech.model.CustomConfig;
 import com.mashvpn.riotech.model.Server;
+import com.mashvpn.riotech.pro.PremiumActivity;
 import com.mashvpn.riotech.pro.ProConfig;
 import com.mashvpn.riotech.utils.CheckInternetConnection;
+import com.mashvpn.riotech.utils.CustomConfigManager;
+
+import java.util.List;
 
 import de.blinkt.openvpn.OpenVpnApi;
 import de.blinkt.openvpn.core.OpenVPNService;
 import de.blinkt.openvpn.core.OpenVPNThread;
 import de.blinkt.openvpn.core.VpnStatus;
 
-
 public class MainFragment extends Fragment implements ChangeServer {
 
-    Server server;
-    CheckInternetConnection connection;
-    OpenVPNThread vpnThread = new OpenVPNThread();
-    OpenVPNService vpnService = new OpenVPNService();
-    boolean vpnStart = false;
-    FragmentMainBinding binding;
-    View mView;
-    static final int REQUEST_CODE = 101;
+    private static final int REQUEST_VPN_PERMISSION = 1;
+
+    private Server server;
+    private CheckInternetConnection connection;
+    private boolean vpnStart = false;
+    private FragmentMainBinding binding;
+    private View mView;
+    private boolean receiverRegistered = false;
+    private CustomConfigManager customConfigManager;
 
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, ViewGroup container, Bundle savedInstanceState) {
         if (mView == null) {
             binding = DataBindingUtil.inflate(inflater, R.layout.fragment_main, container, false);
             mView = binding.getRoot();
+            customConfigManager = new CustomConfigManager(requireContext());
 
             initializeAll();
 
@@ -63,15 +70,14 @@ public class MainFragment extends Fragment implements ChangeServer {
                 binding.purchaseLayout.setVisibility(View.VISIBLE);
             }
 
-            binding.purchaseLayout.setOnClickListener(view -> {
-                Intent intent = new Intent(getActivity(), PremiumActivity.class);
-                startActivity(intent);
-            });
+            binding.purchaseLayout.setOnClickListener(view ->
+                    startActivity(new Intent(getActivity(), PremiumActivity.class)));
 
             binding.category.setOnClickListener(view -> {
-                if (getActivity() != null) ((MainActivity) getActivity()).openCloseDrawer();
+                if (getActivity() instanceof MainActivity) {
+                    ((MainActivity) getActivity()).openCloseDrawer();
+                }
             });
-
         } else {
             if (mView.getParent() != null) {
                 ((ViewGroup) mView.getParent()).removeView(mView);
@@ -82,24 +88,29 @@ public class MainFragment extends Fragment implements ChangeServer {
     }
 
     private void initializeAll() {
-        ((MainActivity) getActivity()).defaultServer.observe(getActivity(), currentServer -> {
-            server = currentServer;
-            if (vpnStart) {
-                setStatus("CONNECTED");
-            } else {
-                setStatus("DISCONNECTED");
-            }
+        MainActivity activity = (MainActivity) getActivity();
+        if (activity != null) {
+            activity.defaultServer.observe(getViewLifecycleOwner(), currentServer -> {
+                server = currentServer;
+                bindServerCard(server);
 
-            binding.countryName.setText(server.getCountry());
-            updateCurrentVipServerIcon(server.getFlagUrl());
-
-            if (((MainActivity) getActivity()).isActivateServer()) {
-                prepareVpn();
-            }
-        });
+                if (activity.consumeActivateServer()) {
+                    if (vpnStart) {
+                        stopVpn();
+                    }
+                    prepareVpn();
+                } else {
+                    setStatus(OpenVPNService.getStatus());
+                }
+            });
+        }
 
         connection = new CheckInternetConnection();
-        LocalBroadcastManager.getInstance(getActivity()).registerReceiver(broadcastReceiver, new IntentFilter("connectionState"));
+        if (getActivity() != null && !receiverRegistered) {
+            LocalBroadcastManager.getInstance(getActivity())
+                    .registerReceiver(broadcastReceiver, new IntentFilter("connectionState"));
+            receiverRegistered = true;
+        }
     }
 
     @Override
@@ -115,47 +126,141 @@ public class MainFragment extends Fragment implements ChangeServer {
         });
 
         binding.currentConnectionLayout.setOnClickListener(v -> {
-            if (getActivity() != null) {
-                Intent mIntent = new Intent(getActivity(), ServersActivity.class);
-                getActivity().startActivityForResult(mIntent, REQUEST_CODE);
+            if (getActivity() instanceof MainActivity) {
+                ((MainActivity) getActivity()).openServersScreen();
+            }
+        });
+
+        binding.btnCustomConfig.setOnClickListener(v -> {
+            if (getActivity() instanceof MainActivity) {
+                ((MainActivity) getActivity()).openCustomConfigScreen();
             }
         });
 
         isServiceRunning();
+        refreshCustomConfigSummary();
+        if (getActivity() != null) {
+            VpnStatus.initLogCache(getActivity().getCacheDir());
+        }
+    }
 
-        VpnStatus.initLogCache(getActivity().getCacheDir());
+    @Override
+    public void onResume() {
+        super.onResume();
+        refreshCustomConfigSummary();
+    }
+
+    @Override
+    public void onDestroy() {
+        if (getActivity() != null && receiverRegistered) {
+            LocalBroadcastManager.getInstance(getActivity()).unregisterReceiver(broadcastReceiver);
+            receiverRegistered = false;
+        }
+        super.onDestroy();
+    }
+
+    private void refreshCustomConfigSummary() {
+        if (customConfigManager == null || binding == null) return;
+        List<CustomConfig> configs = customConfigManager.getAll();
+        if (configs.isEmpty()) {
+            binding.customConfigCountTv.setText(R.string.custom_config_subtitle);
+        } else {
+            int count = configs.size();
+            binding.customConfigCountTv.setText(count == 1
+                    ? "1 custom .ovpn profile saved"
+                    : count + " custom .ovpn profiles saved");
+        }
+    }
+
+    private void bindServerCard(Server current) {
+        if (binding == null || getContext() == null) return;
+        if (current == null || !current.hasValidConfig()) {
+            binding.countryName.setText("No Config Selected");
+            binding.serverSubtitle.setText(R.string.select_server_hint);
+            binding.modeBadge.setText(R.string.mode_warp_badge);
+            binding.modeBadge.setBackgroundResource(R.drawable.bg_pill_neutral);
+            binding.modeBadge.setTextColor(ContextCompat.getColor(getContext(), R.color.ink_secondary));
+            binding.selectedServerIcon.setImageResource(R.drawable.ic_globe);
+            return;
+        }
+
+        binding.countryName.setText(TextUtils.isEmpty(current.getCountry()) ? "7.7.7.7 Tunnel" : current.getCountry());
+
+        if (current.isCustom()) {
+            binding.modeBadge.setText(R.string.mode_custom_badge);
+            binding.modeBadge.setBackgroundResource(R.drawable.bg_pill_orange_soft);
+            binding.modeBadge.setTextColor(ContextCompat.getColor(getContext(), R.color.brand_orange_dark));
+
+            String endpoint = current.getEndpoint();
+            if (TextUtils.isEmpty(endpoint)) {
+                endpoint = CustomConfigManager.extractEndpointSummary(current.getOvpn());
+            }
+            binding.serverSubtitle.setText("Custom .ovpn · " + endpoint);
+            binding.selectedServerIcon.setImageResource(R.drawable.ic_custom_config);
+        } else {
+            binding.modeBadge.setText(R.string.mode_warp_badge);
+            binding.modeBadge.setBackgroundResource(R.drawable.bg_pill_neutral);
+            binding.modeBadge.setTextColor(ContextCompat.getColor(getContext(), R.color.ink_secondary));
+            binding.serverSubtitle.setText("7.7.7.7 Encrypted Node");
+            updateCurrentServerIcon(current.getFlagUrl());
+        }
     }
 
     public void confirmDisconnect() {
-        AlertDialog.Builder builder = new AlertDialog.Builder(getActivity());
-        builder.setMessage(getActivity().getString(R.string.connection_close_confirm));
-        builder.setPositiveButton(getActivity().getString(R.string.yes), (dialog, id) -> stopVpn());
-        builder.setNegativeButton(getActivity().getString(R.string.no), (dialog, id) -> {});
-        AlertDialog dialog = builder.create();
-        dialog.show();
+        if (getActivity() == null) return;
+        new AlertDialog.Builder(getActivity())
+                .setTitle(R.string.app_name)
+                .setMessage(getString(R.string.connection_close_confirm))
+                .setPositiveButton(getString(R.string.yes), (dialog, id) -> stopVpn())
+                .setNegativeButton(getString(R.string.no), null)
+                .show();
+    }
+
+    private void showNoConfigPrompt() {
+        if (getActivity() == null) return;
+        new AlertDialog.Builder(getActivity())
+                .setTitle("Select a VPN Profile")
+                .setMessage("Choose a server location or import your own custom .ovpn configuration file to connect.")
+                .setPositiveButton("Import .ovpn", (d, w) -> {
+                    if (getActivity() instanceof MainActivity) {
+                        ((MainActivity) getActivity()).openCustomConfigScreen();
+                    }
+                })
+                .setNeutralButton("Locations", (d, w) -> {
+                    if (getActivity() instanceof MainActivity) {
+                        ((MainActivity) getActivity()).openServersScreen();
+                    }
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
     }
 
     private void prepareVpn() {
+        if (server == null || !server.hasValidConfig()) {
+            showNoConfigPrompt();
+            return;
+        }
+
         if (!vpnStart) {
             if (getInternetStatus()) {
                 Intent intent = VpnService.prepare(getContext());
                 if (intent != null) {
-                    startActivityForResult(intent, 1);
+                    startActivityForResult(intent, REQUEST_VPN_PERMISSION);
                 } else {
                     startVpn();
                 }
-                setStatus("connecting");
+                setStatus("CONNECTING");
             } else {
-                showToast("You have no internet connection!");
+                showToast("No internet connection detected");
             }
         } else if (stopVpn()) {
-            showToast("Disconnected successfully");
+            showToast("Disconnected");
         }
     }
 
     public boolean stopVpn() {
         try {
-            vpnThread.stop();
+            OpenVPNThread.stop();
             setStatus("DISCONNECTED");
             vpnStart = false;
             return true;
@@ -168,83 +273,154 @@ public class MainFragment extends Fragment implements ChangeServer {
     @Override
     public void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (resultCode == RESULT_OK) {
-            startVpn();
-        } else {
-            showToast("Permission Denied!");
-        }
-    }
-
-    public boolean getInternetStatus() {
-        return connection.netCheck(getActivity());
-    }
-
-    public void isServiceRunning() {
-        setStatus(vpnService.getStatus());
-    }
-
-    private void startVpn() {
-        try {
-            OpenVpnApi.startVpn(getContext(), server.getOvpn(), server.getCountry(), server.getOvpnUserName(), server.getOvpnUserPassword());
-            binding.logTv.setText("Connecting...");
-            vpnStart = true;
-        } catch (RemoteException e) {
-            e.printStackTrace();
-        }
-    }
-
-    public void setStatus(String connectionState) {
-        if (connectionState != null) {
-            switch (connectionState) {
-                case "DISCONNECTED":
-                    vpnStart = false;
-                    vpnService.setDefaultStatus();
-                    binding.logTv.setText("Tap to connect");
-                    binding.btnConnect.setBackgroundResource(R.drawable.stop);
-                    binding.mainBack.setBackgroundResource(R.drawable.connected);
-                    binding.lottie.setVisibility(View.INVISIBLE);
-                    break;
-
-                case "CONNECTED":
-                    vpnStart = true;
-                    binding.logTv.setText("Connected");
-                    binding.btnConnect.setBackgroundResource(R.drawable.start);
-                    binding.mainBack.setBackgroundResource(R.drawable.disconnect);
-                    binding.lottie.setVisibility(View.VISIBLE);
-                    break;
-
-                case "WAIT":
-                case "AUTH":
-                case "NONETWORK":
-                    binding.logTv.setText("Connecting...");
-                    break;
-
-                case "RECONNECTING":
-                    binding.logTv.setText("Reconnecting...");
-                    break;
+        if (requestCode == REQUEST_VPN_PERMISSION) {
+            if (resultCode == RESULT_OK) {
+                startVpn();
+            } else {
+                setStatus("DISCONNECTED");
+                showToast("VPN permission denied");
             }
         }
     }
 
-    BroadcastReceiver broadcastReceiver = new BroadcastReceiver() {
+    public boolean getInternetStatus() {
+        return getActivity() != null && connection.netCheck(getActivity());
+    }
+
+    public void isServiceRunning() {
+        setStatus(OpenVPNService.getStatus());
+    }
+
+    private void startVpn() {
+        if (getContext() == null || server == null || !server.hasValidConfig()) {
+            setStatus("DISCONNECTED");
+            showNoConfigPrompt();
+            return;
+        }
+
+        try {
+            String profileName = TextUtils.isEmpty(server.getCountry()) ? "7.7.7.7 VPN" : server.getCountry();
+            String username = server.getOvpnUserName() == null ? "" : server.getOvpnUserName();
+            String password = server.getOvpnUserPassword() == null ? "" : server.getOvpnUserPassword();
+
+            OpenVpnApi.startVpn(getContext(), server.getOvpn(), profileName, username, password);
+            vpnStart = true;
+            setStatus("CONNECTING");
+        } catch (Exception e) {
+            e.printStackTrace();
+            vpnStart = false;
+            setStatus("DISCONNECTED");
+            String msg = e.getMessage();
+            showToast(TextUtils.isEmpty(msg) ? "Failed to start VPN config" : msg);
+        }
+    }
+
+    public void setStatus(String connectionState) {
+        if (binding == null || getContext() == null) return;
+        if (connectionState == null) connectionState = "DISCONNECTED";
+
+        switch (connectionState) {
+            case "DISCONNECTED":
+            case "EXITING":
+                vpnStart = false;
+                OpenVPNService.setDefaultStatus();
+                binding.btnConnect.setBackgroundResource(R.drawable.bg_warp_track_off);
+                binding.statusTitle.setText(R.string.status_disconnected);
+                binding.logTv.setText(R.string.status_disconnected_desc);
+                binding.logTv.setTextColor(ContextCompat.getColor(getContext(), R.color.ink_secondary));
+                binding.statusShieldIcon.setImageResource(R.drawable.ic_shield_off);
+                binding.connectingSpinner.setVisibility(View.GONE);
+                binding.knobIcon.setVisibility(View.VISIBLE);
+                binding.durationTv.setText("00:00:00");
+                binding.byteInTv.setText("0.00 KB");
+                binding.byteOutTv.setText("0.00 KB");
+                animateToggleKnob(false);
+                break;
+
+            case "CONNECTED":
+                vpnStart = true;
+                binding.btnConnect.setBackgroundResource(R.drawable.bg_warp_track_on);
+                binding.statusTitle.setText(R.string.status_connected);
+                binding.logTv.setText(R.string.status_connected_desc);
+                binding.logTv.setTextColor(ContextCompat.getColor(getContext(), R.color.status_connected));
+                binding.statusShieldIcon.setImageResource(R.drawable.ic_shield_on);
+                binding.connectingSpinner.setVisibility(View.GONE);
+                binding.knobIcon.setVisibility(View.VISIBLE);
+                animateToggleKnob(true);
+                break;
+
+            case "RECONNECTING":
+                vpnStart = true;
+                binding.btnConnect.setBackgroundResource(R.drawable.bg_warp_track_connecting);
+                binding.statusTitle.setText(R.string.status_reconnecting);
+                binding.logTv.setText(R.string.status_connecting_desc);
+                binding.logTv.setTextColor(ContextCompat.getColor(getContext(), R.color.brand_orange_dark));
+                binding.statusShieldIcon.setImageResource(R.drawable.ic_shield_off);
+                binding.connectingSpinner.setVisibility(View.VISIBLE);
+                binding.knobIcon.setVisibility(View.VISIBLE);
+                animateToggleKnob(true);
+                break;
+
+            case "CONNECTING":
+            case "WAIT":
+            case "AUTH":
+            case "NONETWORK":
+            case "GET_CONFIG":
+            case "ASSIGN_IP":
+            case "RESOLVE":
+                vpnStart = true;
+                binding.btnConnect.setBackgroundResource(R.drawable.bg_warp_track_connecting);
+                binding.statusTitle.setText(R.string.status_connecting);
+                binding.logTv.setText(R.string.status_connecting_desc);
+                binding.logTv.setTextColor(ContextCompat.getColor(getContext(), R.color.brand_orange_dark));
+                binding.statusShieldIcon.setImageResource(R.drawable.ic_shield_off);
+                binding.connectingSpinner.setVisibility(View.VISIBLE);
+                binding.knobIcon.setVisibility(View.VISIBLE);
+                animateToggleKnob(true);
+                break;
+        }
+    }
+
+    private void animateToggleKnob(boolean on) {
+        if (binding == null) return;
+        binding.btnConnect.post(() -> {
+            if (binding == null) return;
+            float travel = binding.btnConnect.getWidth()
+                    - binding.btnConnect.getPaddingStart()
+                    - binding.btnConnect.getPaddingEnd()
+                    - binding.toggleKnob.getWidth();
+            if (travel <= 0) {
+                float density = getResources().getDisplayMetrics().density;
+                travel = 108f * density;
+            }
+            float targetX = on ? travel : 0f;
+            ObjectAnimator animator = ObjectAnimator.ofFloat(binding.toggleKnob, "translationX", targetX);
+            animator.setDuration(240);
+            animator.setInterpolator(new DecelerateInterpolator());
+            animator.start();
+        });
+    }
+
+    private final BroadcastReceiver broadcastReceiver = new BroadcastReceiver() {
         @Override
         public void onReceive(Context context, Intent intent) {
             try {
-                setStatus(intent.getStringExtra("state"));
+                String state = intent.getStringExtra("state");
+                if (state != null) {
+                    setStatus(state);
+                }
             } catch (Exception e) {
                 e.printStackTrace();
             }
 
             try {
                 String duration = intent.getStringExtra("duration");
-                String lastPacketReceive = intent.getStringExtra("lastPacketReceive");
                 String byteIn = intent.getStringExtra("byteIn");
                 String byteOut = intent.getStringExtra("byteOut");
 
                 if (duration == null) duration = "00:00:00";
-                if (lastPacketReceive == null) lastPacketReceive = "0";
-                if (byteIn == null) byteIn = "00.00KB";
-                if (byteOut == null) byteOut = "00.00KB";
+                if (byteIn == null) byteIn = "0.00 KB";
+                if (byteOut == null) byteOut = "0.00 KB";
                 updateConnectionStatus(duration, byteIn, byteOut);
             } catch (Exception e) {
                 e.printStackTrace();
@@ -253,24 +429,37 @@ public class MainFragment extends Fragment implements ChangeServer {
     };
 
     public void updateConnectionStatus(String duration, String byteIn, String byteOut) {
-        binding.durationTv.setText("Time: " + duration);
-        String byteinKb = byteIn.split("-")[0];
-        String byteoutKb = byteOut.split("-")[0];
+        if (binding == null) return;
+        binding.durationTv.setText(duration);
+        String byteinKb = byteIn.split("-")[0].trim();
+        String byteoutKb = byteOut.split("-")[0].trim();
         binding.byteInTv.setText(byteinKb);
         binding.byteOutTv.setText(byteoutKb);
     }
 
     public void showToast(String message) {
-        Toast.makeText(getContext(), message, Toast.LENGTH_SHORT).show();
+        if (getContext() != null) {
+            Toast.makeText(getContext(), message, Toast.LENGTH_SHORT).show();
+        }
     }
 
-    public void updateCurrentVipServerIcon(String serverIcon) {
-        Glide.with(getActivity()).load(serverIcon).into(binding.selectedServerIcon);
+    public void updateCurrentServerIcon(String serverIcon) {
+        if (getActivity() == null || binding == null) return;
+        if (TextUtils.isEmpty(serverIcon)) {
+            binding.selectedServerIcon.setImageResource(R.drawable.ic_globe);
+        } else {
+            Glide.with(getActivity())
+                    .load(serverIcon)
+                    .placeholder(R.drawable.ic_globe)
+                    .error(R.drawable.ic_globe)
+                    .into(binding.selectedServerIcon);
+        }
     }
 
     @Override
     public void newServer(Server server) {
         this.server = server;
+        bindServerCard(server);
         if (vpnStart) {
             stopVpn();
         }

@@ -3,36 +3,38 @@
     xmlns:tools="http://schemas.android.com/tools"
     tools:showIn="navigation_view">
 
-    <group android:id="@+id/one">
+    <group android:id="@+id/group_vpn">
+        <item
+            android:id="@+id/nav_custom_config"
+            android:icon="@drawable/ic_custom_config"
+            android:title="@string/menu_custom_config" />
 
-    <item
-        android:id="@+id/nav_pro"
-        android:icon="@drawable/ic_pro"
-        android:title="Buy Premium" />
+        <item
+            android:id="@+id/nav_servers"
+            android:icon="@drawable/ic_globe"
+            android:title="@string/menu_servers" />
 
-
-    <item
-        android:id="@+id/nav_share"
-        android:icon="@drawable/ic_share"
-        android:title="Share App" />
-
-
+        <item
+            android:id="@+id/nav_pro"
+            android:icon="@drawable/ic_bolt"
+            android:title="@string/menu_pro" />
     </group>
 
-    <group android:id="@+id/tow">
+    <group android:id="@+id/group_about">
+        <item
+            android:id="@+id/nav_share"
+            android:icon="@drawable/ic_share"
+            android:title="@string/menu_share" />
 
+        <item
+            android:id="@+id/nav_rate"
+            android:icon="@drawable/ic_rate"
+            android:title="@string/menu_rate" />
 
-    <item
-        android:id="@+id/nav_rate"
-        android:icon="@drawable/ic_rate"
-        android:title="Rate Our App" />
-
-    <item
-        android:id="@+id/nav_policy"
-        android:icon="@drawable/ic_security"
-        android:title="Privacy Policy" />
-
-
+        <item
+            android:id="@+id/nav_policy"
+            android:icon="@drawable/ic_security"
+            android:title="@string/menu_policy" />
     </group>
 
 </menu>
