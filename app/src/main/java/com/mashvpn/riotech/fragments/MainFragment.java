@@ -164,6 +164,7 @@ public class MainFragment extends Fragment implements ChangeServer {
     public void onResume() {
         super.onResume();
         refreshCustomConfigSummary();
+        refreshProxySummary();
     }
 
     @Override
@@ -174,6 +175,18 @@ public class MainFragment extends Fragment implements ChangeServer {
             receiverRegistered = false;
         }
         super.onDestroy();
+    }
+
+    private void refreshProxySummary() {
+        if (binding == null || getContext() == null) return;
+        binding.proxyConfigBtn.setOnClickListener(v -> showProxyConfigDialog());
+        com.mashvpn.riotech.proxy.ProxyConfig active =
+                new com.mashvpn.riotech.proxy.ProxyManager(getContext()).getActiveProxy();
+        if (active != null && active.isValid()) {
+            binding.proxyConfigBtn.setText("Proxy: " + active.getEndpointSummary());
+        } else {
+            binding.proxyConfigBtn.setText("Proxy as VPN: Off (Tap to set)");
+        }
     }
 
     private void refreshCustomConfigSummary() {
@@ -253,8 +266,15 @@ public class MainFragment extends Fragment implements ChangeServer {
                 .show();
     }
 
+    private boolean hasActiveProxy() {
+        if (getContext() == null) return false;
+        com.mashvpn.riotech.proxy.ProxyConfig active =
+                new com.mashvpn.riotech.proxy.ProxyManager(getContext()).getActiveProxy();
+        return active != null && active.isValid();
+    }
+
     private void prepareVpn() {
-        if (server == null || !server.hasValidConfig()) {
+        if ((server == null || !server.hasValidConfig()) && !hasActiveProxy()) {
             showNoConfigPrompt();
             return;
         }
@@ -281,6 +301,11 @@ public class MainFragment extends Fragment implements ChangeServer {
             userInitiatedDisconnect = true;
             hadConnectionAttempt = false;
             OpenVPNThread.stop();
+            if (getContext() != null) {
+                Intent stopProxy = new Intent(getContext(), com.mashvpn.riotech.proxy.ProxyVpnService.class);
+                stopProxy.setAction(com.mashvpn.riotech.proxy.ProxyVpnService.ACTION_DISCONNECT);
+                getContext().startService(stopProxy);
+            }
             setStatus("DISCONNECTED");
             vpnStart = false;
             return true;
@@ -312,7 +337,19 @@ public class MainFragment extends Fragment implements ChangeServer {
     }
 
     private void startVpn() {
-        if (getContext() == null || server == null || !server.hasValidConfig()) {
+        if (getContext() == null) {
+            setStatus("DISCONNECTED");
+            return;
+        }
+        if (server == null || !server.hasValidConfig()) {
+            if (hasActiveProxy()) {
+                Intent proxyIntent = new Intent(getContext(), com.mashvpn.riotech.proxy.ProxyVpnService.class);
+                proxyIntent.setAction(com.mashvpn.riotech.proxy.ProxyVpnService.ACTION_CONNECT);
+                androidx.core.content.ContextCompat.startForegroundService(getContext(), proxyIntent);
+                vpnStart = true;
+                setStatus("CONNECTING");
+                return;
+            }
             setStatus("DISCONNECTED");
             showNoConfigPrompt();
             return;
@@ -606,24 +643,89 @@ public class MainFragment extends Fragment implements ChangeServer {
                     }
                     proxyManager.save(cfg);
                     proxyManager.setActiveProxyId(cfg.getId());
+                    refreshProxySummary();
                     showToast("Proxy saved: " + cfg.getEndpointSummary());
                 })
                 .setNeutralButton("Clear Proxy", (d, w) -> {
                     proxyManager.setActiveProxyId("");
+                    refreshProxySummary();
                     showToast("Proxy cleared");
                 })
                 .setNegativeButton("Cancel", null)
                 .show();
     }
 
+    private void addDetailRow(android.widget.LinearLayout parent, String label, String value) {
+        if (getContext() == null || TextUtils.isEmpty(value)) return;
+        float d = getResources().getDisplayMetrics().density;
+        android.widget.LinearLayout row = new android.widget.LinearLayout(getContext());
+        row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+        row.setPadding(0, (int) (10 * d), 0, (int) (10 * d));
+
+        android.widget.TextView labelTv = new android.widget.TextView(getContext());
+        labelTv.setLayoutParams(new android.widget.LinearLayout.LayoutParams(
+                0, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        labelTv.setText(label);
+        labelTv.setTextSize(13f);
+        labelTv.setTextColor(ContextCompat.getColor(getContext(), R.color.ink_secondary));
+
+        android.widget.TextView valueTv = new android.widget.TextView(getContext());
+        valueTv.setLayoutParams(new android.widget.LinearLayout.LayoutParams(
+                0, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, 1.4f));
+        valueTv.setText(value);
+        valueTv.setTextSize(13f);
+        valueTv.setTypeface(null, android.graphics.Typeface.BOLD);
+        valueTv.setGravity(android.view.Gravity.END);
+        valueTv.setTextColor(ContextCompat.getColor(getContext(), R.color.ink_primary));
+
+        row.addView(labelTv);
+        row.addView(valueTv);
+        parent.addView(row);
+
+        android.view.View divider = new android.view.View(getContext());
+        divider.setLayoutParams(new android.widget.LinearLayout.LayoutParams(
+                android.widget.LinearLayout.LayoutParams.MATCH_PARENT, (int) Math.max(1, d)));
+        divider.setBackgroundColor(ContextCompat.getColor(getContext(), R.color.border_hairline));
+        parent.addView(divider);
+    }
+
     private void showIpDetailsDialog(com.mashvpn.riotech.utils.IpInfoFetcher.IpInfo info) {
         if (getContext() == null || info == null) return;
+        float d = getResources().getDisplayMetrics().density;
+        int pad = (int) (20 * d);
+
+        android.widget.LinearLayout root = new android.widget.LinearLayout(getContext());
+        root.setOrientation(android.widget.LinearLayout.VERTICAL);
+        root.setPadding(pad, pad, pad, (int) (8 * d));
+
+        android.widget.TextView badge = new android.widget.TextView(getContext());
+        badge.setText("● PROTECTED TUNNEL");
+        badge.setTextSize(11f);
+        badge.setTypeface(null, android.graphics.Typeface.BOLD);
+        badge.setTextColor(ContextCompat.getColor(getContext(), R.color.status_connected));
+        badge.setPadding(0, 0, 0, (int) (8 * d));
+        root.addView(badge);
+
+        String location = "";
+        if (!TextUtils.isEmpty(info.city)) location += info.city + ", ";
+        if (!TextUtils.isEmpty(info.region)) location += info.region + ", ";
+        if (!TextUtils.isEmpty(info.country)) location += info.country;
+
+        addDetailRow(root, "Public IP", info.ip);
+        addDetailRow(root, "ISP", info.isp);
+        if (!TextUtils.isEmpty(info.org) && !info.org.equals(info.isp)) {
+            addDetailRow(root, "Organization", info.org);
+        }
+        addDetailRow(root, "ASN", info.asn);
+        addDetailRow(root, "Location", location);
+        addDetailRow(root, "Timezone", info.timezone);
+
         String details = info.formatSummary();
         new AlertDialog.Builder(getContext())
                 .setTitle("Connection Details")
-                .setMessage(details)
+                .setView(root)
                 .setPositiveButton("Close", null)
-                .setNeutralButton("Copy", (d, w) -> {
+                .setNeutralButton("Copy", (dlg, w) -> {
                     android.content.ClipboardManager cm = (android.content.ClipboardManager)
                             getContext().getSystemService(Context.CLIPBOARD_SERVICE);
                     if (cm != null) {
