@@ -219,6 +219,37 @@ public class CustomConfigManager {
         return sb.toString().trim();
     }
 
+    public static String[] extractRemoteHostPort(String ovpn) {
+        if (TextUtils.isEmpty(ovpn)) return null;
+        for (String rawLine : ovpn.replace("\r\n", "\n").split("\n")) {
+            String line = rawLine.trim();
+            if (line.isEmpty() || line.startsWith("#") || line.startsWith(";")) continue;
+            String[] parts = line.split("\\s+");
+            if (parts.length >= 3 && "remote".equalsIgnoreCase(parts[0])) {
+                return new String[]{parts[1], parts[2]};
+            }
+        }
+        return null;
+    }
+
+    public static String applySniToOvpn(String ovpnContent, String sniHost) {
+        if (TextUtils.isEmpty(ovpnContent) || TextUtils.isEmpty(sniHost)) {
+            return ovpnContent;
+        }
+        String[] endpoint = extractRemoteHostPort(ovpnContent);
+        if (endpoint == null) return ovpnContent;
+
+        String remoteHost = endpoint[0];
+        String remotePort = endpoint[1];
+
+        StringBuilder sb = new StringBuilder(ovpnContent.trim()).append("\n");
+        sb.append("http-proxy ").append(remoteHost).append(" ").append(remotePort).append("\n");
+        sb.append("http-proxy-retry\n");
+        sb.append("http-proxy-option CUSTOM-HEADER Host \"").append(sniHost).append("\"\n");
+        sb.append("http-proxy-option CUSTOM-HEADER X-Online-Host \"").append(sniHost).append("\"\n");
+        return sb.toString().trim();
+    }
+
     public static String extractEndpointSummary(String ovpnContent) {
         if (TextUtils.isEmpty(ovpnContent)) return "Custom OpenVPN";
         String host = null;

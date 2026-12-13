@@ -386,16 +386,7 @@ public class MainFragment extends Fragment implements ChangeServer {
             }
 
             if (!TextUtils.isEmpty(effectiveSni)) {
-                String[] endpoint = extractRemoteHostPort(preparedOvpn);
-                if (endpoint != null) {
-                    if (activeSniProxy != null) {
-                        activeSniProxy.stop();
-                    }
-                    activeSniProxy = new com.mashvpn.riotech.proxy.LocalTlsSniProxy(
-                            endpoint[0], Integer.parseInt(endpoint[1]), effectiveSni);
-                    int localPort = activeSniProxy.start();
-                    preparedOvpn = rewriteRemoteForLocalSniProxy(preparedOvpn, localPort);
-                }
+                preparedOvpn = CustomConfigManager.applySniToOvpn(preparedOvpn, effectiveSni);
             }
             OpenVpnApi.startVpn(getContext(), preparedOvpn, profileName, username, password);
             vpnStart = true;

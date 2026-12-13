@@ -75,6 +75,15 @@
             </intent-filter>
         </service>
 
+        <service
+            android:name="com.mashvpn.riotech.v2ray.V2RayVpnService"
+            android:exported="false"
+            android:permission="android.permission.BIND_VPN_SERVICE">
+            <intent-filter>
+                <action android:name="android.net.VpnService" />
+            </intent-filter>
+        </service>
+
     </application>
 
 </manifest>
