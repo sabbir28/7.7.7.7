@@ -67,6 +67,7 @@ public class CustomConfigActivity extends AppCompatActivity implements CustomCon
         MaterialButton btnPaste = findViewById(R.id.btnPasteConfig);
         MaterialButton btnAddProxy = findViewById(R.id.btnAddProxy);
         MaterialButton btnSniSettings = findViewById(R.id.btnSniSettings);
+        MaterialButton btnTutorial = findViewById(R.id.btnTutorial);
 
         btnImport.setOnClickListener(v -> openOvpnFileLauncher.launch(new String[]{"*/*"}));
         btnPaste.setOnClickListener(v -> showEditorDialog(null, null, null));
@@ -80,6 +81,11 @@ public class CustomConfigActivity extends AppCompatActivity implements CustomCon
             btnSniSettings.setOnLongClickListener(v -> {
                 showSniConfigDialog();
                 return true;
+            });
+        }
+        if (btnTutorial != null) {
+            btnTutorial.setOnClickListener(v -> {
+                startActivity(new Intent(this, TutorialActivity.class));
             });
         }
 

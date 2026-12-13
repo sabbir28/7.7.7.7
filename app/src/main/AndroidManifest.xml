@@ -41,6 +41,10 @@
             android:exported="false" />
 
         <activity
+            android:name="com.mashvpn.riotech.activity.TutorialActivity"
+            android:exported="false" />
+
+        <activity
             android:name="com.mashvpn.riotech.SplashActivity"
             android:exported="true"
             android:theme="@style/SplashTheme">

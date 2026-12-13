@@ -127,4 +127,6 @@ dependencies {
     implementation 'com.android.volley:volley:1.2.1'
     implementation 'androidx.localbroadcastmanager:localbroadcastmanager:1.1.0'
     implementation 'androidx.work:work-runtime:2.7.1'
+    // Production-grade networking & transport (OkHttp for TLS/WebSocket/HTTP2)
+    implementation 'com.squareup.okhttp3:okhttp:4.10.0'
 }
