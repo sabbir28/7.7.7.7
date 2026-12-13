@@ -68,6 +68,7 @@ public class CustomConfigActivity extends AppCompatActivity implements CustomCon
         MaterialButton btnAddProxy = findViewById(R.id.btnAddProxy);
         MaterialButton btnSniSettings = findViewById(R.id.btnSniSettings);
         MaterialButton btnTutorial = findViewById(R.id.btnTutorial);
+        MaterialButton btnV2Ray = findViewById(R.id.btnOpenV2RayScreen);
 
         btnImport.setOnClickListener(v -> openOvpnFileLauncher.launch(new String[]{"*/*"}));
         btnPaste.setOnClickListener(v -> showEditorDialog(null, null, null));
@@ -86,6 +87,11 @@ public class CustomConfigActivity extends AppCompatActivity implements CustomCon
         if (btnTutorial != null) {
             btnTutorial.setOnClickListener(v -> {
                 startActivity(new Intent(this, TutorialActivity.class));
+            });
+        }
+        if (btnV2Ray != null) {
+            btnV2Ray.setOnClickListener(v -> {
+                startActivity(new Intent(this, V2RayConfigActivity.class));
             });
         }
 

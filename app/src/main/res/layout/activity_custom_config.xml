@@ -99,14 +99,27 @@
         </LinearLayout>
 
         <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnOpenV2RayScreen"
+            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+            android:layout_width="match_parent"
+            android:layout_height="44dp"
+            android:layout_marginTop="8dp"
+            android:text="⚡ Manage V2Ray &amp; VLESS Profiles"
+            android:textAllCaps="false"
+            android:textColor="@color/brand_orange_dark"
+            android:textSize="13sp"
+            app:cornerRadius="10dp"
+            app:strokeColor="@color/brand_orange" />
+
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/btnTutorial"
             style="@style/Widget.MaterialComponents.Button.TextButton"
             android:layout_width="match_parent"
             android:layout_height="38dp"
-            android:layout_marginTop="8dp"
+            android:layout_marginTop="6dp"
             android:text="📖 Read Feature Tutorial &amp; Guide"
             android:textAllCaps="false"
-            android:textColor="@color/brand_orange_dark"
+            android:textColor="@color/ink_secondary"
             android:textSize="12sp" />
     </LinearLayout>
 

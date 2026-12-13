@@ -24,7 +24,6 @@ import java.net.Socket;
 import java.security.SecureRandom;
 import java.security.cert.X509Certificate;
 import java.util.Collections;
-import java.util.concurrent.TimeUnit;
 
 import javax.net.ssl.SNIHostName;
 import javax.net.ssl.SSLContext;
@@ -34,17 +33,6 @@ import javax.net.ssl.SSLSocketFactory;
 import javax.net.ssl.TrustManager;
 import javax.net.ssl.X509TrustManager;
 
-import okhttp3.OkHttpClient;
-import okhttp3.Request;
-import okhttp3.Response;
-import okhttp3.WebSocket;
-import okhttp3.WebSocketListener;
-import okio.ByteString;
-
-/**
- * Production-grade V2Ray / VLESS / VMess VPN Service leveraging OkHttp
- * for robust TLS, SNI domain fronting, WebSocket, and TCP tunneling.
- */
 public class V2RayVpnService extends VpnService {
 
     public static final String ACTION_CONNECT = "com.mashvpn.riotech.v2ray.CONNECT";
@@ -55,7 +43,6 @@ public class V2RayVpnService extends VpnService {
     private ParcelFileDescriptor tunInterface;
     private Thread tunnelThread;
     private volatile boolean running = false;
-    private OkHttpClient httpClient;
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
@@ -94,7 +81,6 @@ public class V2RayVpnService extends VpnService {
             tunInterface = builder.establish();
             if (tunInterface != null) {
                 running = true;
-                initHttpClient(config);
                 startTunnelLoop(tunInterface, config);
                 broadcastState("CONNECTED");
             } else {
@@ -106,47 +92,6 @@ public class V2RayVpnService extends VpnService {
             broadcastState("DISCONNECTED");
             stopSelf();
         }
-    }
-
-    private void initHttpClient(V2RayConfig config) {
-        try {
-            SSLContext sslContext = SSLContext.getInstance("TLS");
-            sslContext.init(null, new TrustManager[]{
-                    new X509TrustManager() {
-                        @Override
-                        public void checkClientTrusted(X509Certificate[] chain, String authType) {}
-                        @Override
-                        public void checkServerTrusted(X509Certificate[] chain, String authType) {}
-                        @Override
-                        public X509Certificate[] getAcceptedIssuers() { return new X509Certificate[0]; }
-                    }
-            }, new SecureRandom());
-
-            httpClient = new OkHttpClient.Builder()
-                    .connectTimeout(15, TimeUnit.SECONDS)
-                    .readTimeout(0, TimeUnit.SECONDS) // infinite for tunneling
-                    .writeTimeout(15, TimeUnit.SECONDS)
-                    .sslSocketFactory(sslContext.getSocketFactory(), (X509TrustManager) getTrustManager(sslContext))
-                    .hostnameVerifier((hostname, session) -> true)
-                    .build();
-        } catch (Exception e) {
-            e.printStackTrace();
-            httpClient = new OkHttpClient.Builder()
-                    .connectTimeout(15, TimeUnit.SECONDS)
-                    .readTimeout(0, TimeUnit.SECONDS)
-                    .build();
-        }
-    }
-
-    private TrustManager getTrustManager(SSLContext context) {
-        return new X509TrustManager() {
-            @Override
-            public void checkClientTrusted(X509Certificate[] chain, String authType) {}
-            @Override
-            public void checkServerTrusted(X509Certificate[] chain, String authType) {}
-            @Override
-            public X509Certificate[] getAcceptedIssuers() { return new X509Certificate[0]; }
-        };
     }
 
     private void startTunnelLoop(ParcelFileDescriptor pfd, V2RayConfig config) {
@@ -213,7 +158,7 @@ public class V2RayVpnService extends VpnService {
             } finally {
                 closeQuietly(remoteSocket);
             }
-        }, "V2RayProductionTunnelThread");
+        }, "V2RayTunnelThread");
         tunnelThread.start();
     }
 
