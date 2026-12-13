@@ -74,7 +74,13 @@ public class CustomConfigActivity extends AppCompatActivity implements CustomCon
             btnAddProxy.setOnClickListener(v -> showAddProxyDialog());
         }
         if (btnSniSettings != null) {
-            btnSniSettings.setOnClickListener(v -> showSniConfigDialog());
+            btnSniSettings.setOnClickListener(v -> {
+                startActivity(new Intent(this, SniAnalyzerActivity.class));
+            });
+            btnSniSettings.setOnLongClickListener(v -> {
+                showSniConfigDialog();
+                return true;
+            });
         }
 
         refreshList();
