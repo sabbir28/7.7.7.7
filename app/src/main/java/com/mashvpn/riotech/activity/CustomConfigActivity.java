@@ -239,6 +239,7 @@ public class CustomConfigActivity extends AppCompatActivity implements CustomCon
         TextInputEditText etContent = dialogView.findViewById(R.id.etOvpnContent);
         TextInputEditText etUsername = dialogView.findViewById(R.id.etUsername);
         TextInputEditText etPassword = dialogView.findViewById(R.id.etPassword);
+        TextInputEditText etSniHost = dialogView.findViewById(R.id.etSniHost);
         TextView tvAuthDetected = dialogView.findViewById(R.id.tvAuthDetected);
         TextView tvError = dialogView.findViewById(R.id.tvValidationError);
         TextView btnPasteClipboard = dialogView.findViewById(R.id.btnClipboardPaste);
@@ -253,6 +254,7 @@ public class CustomConfigActivity extends AppCompatActivity implements CustomCon
             etContent.setText(existing.getOvpnContent());
             etUsername.setText(existing.getUsername());
             etPassword.setText(existing.getPassword());
+            etSniHost.setText(existing.getSniHost());
         } else {
             if (!TextUtils.isEmpty(prefillName)) etName.setText(prefillName);
             if (!TextUtils.isEmpty(prefillContent)) etContent.setText(prefillContent);
@@ -324,6 +326,8 @@ public class CustomConfigActivity extends AppCompatActivity implements CustomCon
             config.setPassword(password);
             config.setEndpoint(validation.endpointSummary);
             config.setRequiresAuth(validation.requiresAuth);
+            String sniHost = etSniHost.getText() == null ? "" : etSniHost.getText().toString().trim();
+            config.setSniHost(sniHost);
 
             configManager.save(config);
 

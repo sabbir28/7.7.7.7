@@ -374,16 +374,25 @@ public class MainFragment extends Fragment implements ChangeServer {
             String password = server.getOvpnUserPassword() == null ? "" : server.getOvpnUserPassword();
 
             String preparedOvpn = CustomConfigManager.prepareOvpnConfig(server.getOvpn());
-            com.mashvpn.riotech.proxy.SniConfig sniConfig =
-                    com.mashvpn.riotech.proxy.SniConfig.load(getContext());
-            if (sniConfig.isEnabled() && sniConfig.isValid() && !TextUtils.isEmpty(sniConfig.getHostname())) {
+            String effectiveSni = "";
+            if (server != null && !TextUtils.isEmpty(server.getSniHost())) {
+                effectiveSni = server.getSniHost();
+            } else {
+                com.mashvpn.riotech.proxy.SniConfig sniConfig =
+                        com.mashvpn.riotech.proxy.SniConfig.load(getContext());
+                if (sniConfig.isEnabled() && sniConfig.isValid() && !TextUtils.isEmpty(sniConfig.getHostname())) {
+                    effectiveSni = sniConfig.getHostname();
+                }
+            }
+
+            if (!TextUtils.isEmpty(effectiveSni)) {
                 String[] endpoint = extractRemoteHostPort(preparedOvpn);
                 if (endpoint != null) {
                     if (activeSniProxy != null) {
                         activeSniProxy.stop();
                     }
                     activeSniProxy = new com.mashvpn.riotech.proxy.LocalTlsSniProxy(
-                            endpoint[0], Integer.parseInt(endpoint[1]), sniConfig.getHostname());
+                            endpoint[0], Integer.parseInt(endpoint[1]), effectiveSni);
                     int localPort = activeSniProxy.start();
                     preparedOvpn = rewriteRemoteForLocalSniProxy(preparedOvpn, localPort);
                 }
