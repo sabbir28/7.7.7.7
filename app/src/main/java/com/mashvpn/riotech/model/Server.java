@@ -14,6 +14,7 @@ public class Server implements Parcelable {
     private boolean custom;
     private String customId;
     private String endpoint;
+    private String sniHost;
 
     public Server() {
     }
@@ -108,6 +109,14 @@ public class Server implements Parcelable {
         this.endpoint = endpoint;
     }
 
+    public String getSniHost() {
+        return sniHost;
+    }
+
+    public void setSniHost(String sniHost) {
+        this.sniHost = sniHost == null ? "" : sniHost.trim();
+    }
+
     public boolean hasValidConfig() {
         return !TextUtils.isEmpty(ovpn) && !"em".equals(ovpn.trim()) && ovpn.trim().length() >= 10;
     }
@@ -139,6 +148,7 @@ public class Server implements Parcelable {
         dest.writeByte((byte) (custom ? 1 : 0));
         dest.writeString(customId);
         dest.writeString(endpoint);
+        dest.writeString(sniHost);
     }
 
     private Server(Parcel in) {
@@ -150,5 +160,6 @@ public class Server implements Parcelable {
         custom = in.readByte() != 0;
         customId = in.readString();
         endpoint = in.readString();
+        sniHost = in.readString();
     }
 }

@@ -71,6 +71,7 @@ public class CustomConfigManager {
                         obj.optString("password"),
                         obj.optString("endpoint"),
                         obj.optBoolean("requiresAuth", false),
+                        obj.optString("sniHost", ""),
                         obj.optLong("createdAt", System.currentTimeMillis())
                 ));
             }
@@ -121,6 +122,7 @@ public class CustomConfigManager {
                 obj.put("password", cfg.getPassword());
                 obj.put("endpoint", cfg.getEndpoint());
                 obj.put("requiresAuth", cfg.isRequiresAuth());
+                obj.put("sniHost", cfg.getSniHost());
                 obj.put("createdAt", cfg.getCreatedAt());
                 array.put(obj);
             } catch (JSONException e) {

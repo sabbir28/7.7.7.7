@@ -13,6 +13,7 @@ public class CustomConfig {
     private String password;
     private String endpoint;
     private boolean requiresAuth;
+    private String sniHost;
     private long createdAt;
 
     public CustomConfig() {
@@ -21,7 +22,7 @@ public class CustomConfig {
     }
 
     public CustomConfig(String id, String name, String ovpnContent, String username,
-                        String password, String endpoint, boolean requiresAuth, long createdAt) {
+                        String password, String endpoint, boolean requiresAuth, String sniHost, long createdAt) {
         this.id = TextUtils.isEmpty(id) ? UUID.randomUUID().toString() : id;
         this.name = name;
         this.ovpnContent = ovpnContent;
@@ -29,6 +30,7 @@ public class CustomConfig {
         this.password = password;
         this.endpoint = endpoint;
         this.requiresAuth = requiresAuth;
+        this.sniHost = sniHost == null ? "" : sniHost.trim();
         this.createdAt = createdAt > 0 ? createdAt : System.currentTimeMillis();
     }
 
@@ -88,6 +90,14 @@ public class CustomConfig {
         this.requiresAuth = requiresAuth;
     }
 
+    public String getSniHost() {
+        return sniHost;
+    }
+
+    public void setSniHost(String sniHost) {
+        this.sniHost = sniHost == null ? "" : sniHost.trim();
+    }
+
     public long getCreatedAt() {
         return createdAt;
     }
@@ -97,7 +107,7 @@ public class CustomConfig {
     }
 
     public Server toServer() {
-        return new Server(
+        Server server = new Server(
                 TextUtils.isEmpty(name) ? "Custom VPN" : name,
                 "",
                 ovpnContent,
@@ -107,6 +117,7 @@ public class CustomConfig {
                 id,
                 endpoint
         );
+        server.setSniHost(sniHost);
+        return server;
     }
 }
-

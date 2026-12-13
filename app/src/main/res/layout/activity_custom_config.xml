@@ -12,7 +12,7 @@
         android:id="@+id/toolbar"
         layout="@layout/toolbar" />
 
-    <!-- Top Import / Paste Actions -->
+    <!-- Top Import / Paste / Proxy / SNI Actions -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -24,7 +24,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:fontFamily="sans-serif-medium"
-            android:text="Add OpenVPN (.ovpn) Profile"
+            android:text="Advanced VPN &amp; Proxy Config"
             android:textColor="@color/ink_primary"
             android:textSize="15sp"
             android:textStyle="bold" />
@@ -33,7 +33,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:text="Import an .ovpn file from storage or paste a configuration block directly."
+            android:text="Import .ovpn profiles, configure HTTP/SOCKS proxies, and set custom TLS SNI."
             android:textColor="@color/ink_secondary"
             android:textSize="12sp" />
 
@@ -47,16 +47,16 @@
                 android:id="@+id/btnImportFile"
                 android:layout_width="0dp"
                 android:layout_height="46dp"
-                android:layout_marginEnd="6dp"
+                android:layout_marginEnd="4dp"
                 android:layout_weight="1"
-                android:text="@string/btn_import_ovpn"
+                android:text="Import"
                 android:textAllCaps="false"
                 android:textColor="@color/white"
-                android:textSize="13sp"
+                android:textSize="12sp"
                 app:backgroundTint="@color/brand_orange"
-                app:cornerRadius="12dp"
+                app:cornerRadius="10dp"
                 app:icon="@drawable/ic_import_file"
-                app:iconSize="18dp"
+                app:iconSize="16dp"
                 app:iconTint="@color/white" />
 
             <com.google.android.material.button.MaterialButton
@@ -64,28 +64,38 @@
                 style="@style/Widget.MaterialComponents.Button.OutlinedButton"
                 android:layout_width="0dp"
                 android:layout_height="46dp"
-                android:layout_marginStart="6dp"
+                android:layout_marginEnd="4dp"
+                android:layout_marginStart="4dp"
                 android:layout_weight="1"
-                android:text="Paste" />
+                android:text="Paste"
+                android:textAllCaps="false"
+                android:textSize="12sp"
+                app:cornerRadius="10dp" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnAddProxy"
                 style="@style/Widget.MaterialComponents.Button.OutlinedButton"
                 android:layout_width="0dp"
                 android:layout_height="46dp"
-                android:layout_marginStart="6dp"
+                android:layout_marginEnd="4dp"
+                android:layout_marginStart="4dp"
                 android:layout_weight="1"
-                android:text="Add Proxy" />
-                android:text="@string/btn_paste_ovpn"
+                android:text="Proxy"
                 android:textAllCaps="false"
-                android:textColor="@color/ink_primary"
-                android:textSize="13sp"
-                app:cornerRadius="12dp"
-                app:icon="@drawable/ic_add"
-                app:iconSize="18dp"
-                app:iconTint="@color/ink_primary"
-                app:strokeColor="@color/border_hairline"
-                app:strokeWidth="1dp" />
+                android:textSize="12sp"
+                app:cornerRadius="10dp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnSniSettings"
+                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                android:layout_width="0dp"
+                android:layout_height="46dp"
+                android:layout_marginStart="4dp"
+                android:layout_weight="1"
+                android:text="SNI"
+                android:textAllCaps="false"
+                android:textSize="12sp"
+                app:cornerRadius="10dp" />
         </LinearLayout>
     </LinearLayout>
 
@@ -162,4 +172,3 @@
     </FrameLayout>
 
 </LinearLayout>
-

@@ -66,11 +66,15 @@ public class CustomConfigActivity extends AppCompatActivity implements CustomCon
         MaterialButton btnImport = findViewById(R.id.btnImportFile);
         MaterialButton btnPaste = findViewById(R.id.btnPasteConfig);
         MaterialButton btnAddProxy = findViewById(R.id.btnAddProxy);
+        MaterialButton btnSniSettings = findViewById(R.id.btnSniSettings);
 
         btnImport.setOnClickListener(v -> openOvpnFileLauncher.launch(new String[]{"*/*"}));
         btnPaste.setOnClickListener(v -> showEditorDialog(null, null, null));
         if (btnAddProxy != null) {
             btnAddProxy.setOnClickListener(v -> showAddProxyDialog());
+        }
+        if (btnSniSettings != null) {
+            btnSniSettings.setOnClickListener(v -> showSniConfigDialog());
         }
 
         refreshList();
@@ -165,6 +169,41 @@ public class CustomConfigActivity extends AppCompatActivity implements CustomCon
                     proxyManager.save(cfg);
                     proxyManager.setActiveProxyId(cfg.getId());
                     Toast.makeText(this, "Proxy profile saved: " + cfg.getEndpointSummary(), Toast.LENGTH_SHORT).show();
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private void showSniConfigDialog() {
+        com.mashvpn.riotech.proxy.SniConfig currentSni = com.mashvpn.riotech.proxy.SniConfig.load(this);
+        int pad = (int) (16 * getResources().getDisplayMetrics().density);
+        android.widget.LinearLayout container = new android.widget.LinearLayout(this);
+        container.setOrientation(android.widget.LinearLayout.VERTICAL);
+        container.setPadding(pad, pad, pad, pad);
+
+        android.widget.CheckBox enableCb = new android.widget.CheckBox(this);
+        enableCb.setText("Enable Custom SNI (Server Name Indication)");
+        enableCb.setChecked(currentSni.isEnabled());
+        container.addView(enableCb);
+
+        android.widget.EditText hostEt = new android.widget.EditText(this);
+        hostEt.setHint("SNI Hostname (e.g. bug.host.com)");
+        hostEt.setText(currentSni.getHostname());
+        container.addView(hostEt);
+
+        new AlertDialog.Builder(this)
+                .setTitle("Custom SNI Settings")
+                .setView(container)
+                .setPositiveButton("Save", (d, w) -> {
+                    boolean enabled = enableCb.isChecked();
+                    String hostname = hostEt.getText().toString().trim();
+                    com.mashvpn.riotech.proxy.SniConfig newConfig = new com.mashvpn.riotech.proxy.SniConfig(enabled, hostname);
+                    if (enabled && !newConfig.isValid()) {
+                        Toast.makeText(this, "Invalid SNI hostname format", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    com.mashvpn.riotech.proxy.SniConfig.save(this, newConfig);
+                    Toast.makeText(this, enabled ? "SNI enabled: " + hostname : "SNI disabled", Toast.LENGTH_SHORT).show();
                 })
                 .setNegativeButton("Cancel", null)
                 .show();
